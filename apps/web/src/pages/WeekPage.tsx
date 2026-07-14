@@ -170,7 +170,7 @@ export function WeekPage() {
       }),
     [formatDate, weekStart]
   );
-  const weekRange = `${formatDate(weekStart, { month: "short", day: "numeric" })} - ${formatDate(
+  const weekRange = `${formatDate(weekStart, { month: "short", day: "numeric", year: "numeric" })} - ${formatDate(
     addDays(weekStart, 6),
     { month: "short", day: "numeric", year: "numeric" }
   )}`;
