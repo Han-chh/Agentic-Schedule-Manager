@@ -76,7 +76,11 @@ body {
   min-height: 100vh;
   color: var(--color-text);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 248, 245, 0.92)),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.9),
+      rgba(246, 248, 245, 0.92)
+    ),
     repeating-linear-gradient(
       90deg,
       rgba(23, 33, 28, 0.025) 0,
@@ -309,10 +313,15 @@ textarea:disabled {
   overflow-x: auto;
 }
 
-.calendar-head,
+.calendar-head {
+  display: grid;
+  grid-template-columns: 72px repeat(7, minmax(108px, 1fr));
+}
+
 .calendar-grid {
   display: grid;
   grid-template-columns: 72px repeat(7, minmax(108px, 1fr));
+  height: var(--calendar-body-height);
 }
 
 .calendar-head {
@@ -355,22 +364,85 @@ textarea:disabled {
   background: var(--color-blue-soft);
 }
 
-.time-row {
-  display: contents;
-}
-
 .time-slot {
-  min-height: 70px;
   border-top: 1px solid var(--color-border);
 }
 
+.calendar-time-column {
+  height: var(--calendar-body-height);
+}
+
+.calendar-time-column > .calendar-time {
+  height: 70px;
+}
+
+.calendar-day-column {
+  position: relative;
+  height: var(--calendar-body-height);
+  min-height: 0;
+  padding: var(--space-2);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 69px,
+    var(--color-border) 69px,
+    var(--color-border) 70px
+  );
+}
+
 .timeline-card {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
   padding: var(--space-3);
+  border: 0;
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-2);
   background: var(--color-primary-soft);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.timeline-card--done {
+  border-left-color: var(--color-subtle);
+  background: #ecefed;
+  color: var(--color-muted);
+}
+
+.timeline-card--cancelled {
+  border-left-color: var(--color-coral);
+  background: var(--color-coral-soft);
+}
+
+.timeline-card__main {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.timeline-card__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-2);
+  color: var(--color-muted);
+}
+
+.timeline-card__toggle:hover {
+  background: rgba(23, 33, 28, 0.08);
+}
+
+.calendar-day-column > .button {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  left: var(--space-2);
+  background: rgba(255, 255, 255, 0.86);
 }
 
 .status-list {
@@ -392,8 +464,18 @@ textarea:disabled {
 .status-dot {
   width: 10px;
   height: 10px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: var(--color-primary);
+}
+
+button.status-dot {
+  cursor: pointer;
+}
+
+.status-row:has(.is-complete) .status-dot {
+  background: var(--color-subtle);
 }
 
 .status-dot--amber {
@@ -402,6 +484,65 @@ textarea:disabled {
 
 .status-dot--coral {
   background: var(--color-coral);
+}
+
+.status-row--actions {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.is-complete {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.form-status-row,
+.signal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.signal-row {
+  justify-content: space-between;
+}
+
+.signal-row p {
+  margin: var(--space-1) 0 0;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.metric-tile {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 84px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-surface-raised);
+}
+
+.metric-tile span {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.metric-tile p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .button {
@@ -735,7 +876,8 @@ textarea.input-control {
   }
 
   .workspace-grid,
-  .two-column-grid {
+  .two-column-grid,
+  .metric-grid {
     grid-template-columns: 1fr;
   }
 

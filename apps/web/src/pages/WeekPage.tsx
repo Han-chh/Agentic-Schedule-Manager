@@ -1,16 +1,114 @@
-import { addDays, format, startOfISOWeek } from "date-fns";
-import { CalendarPlus, ChevronLeft, ChevronRight, Goal, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Button, Dialog, EmptyState, Input } from "../components/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  addDays,
+  format,
+  getISOWeek,
+  getISOWeekYear,
+  parseISO,
+  startOfISOWeek
+} from "date-fns";
+import {
+  CalendarPlus,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  CircleCheck,
+  Goal,
+  Pencil,
+  Plus,
+  Trash2
+} from "lucide-react";
+import { type CSSProperties, type FormEvent, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { formatMinutesToTime } from "@schedule/shared/date/time";
+import type { ScheduleEventRecord } from "@schedule/shared/types";
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Textarea,
+  useToast
+} from "../components/ui";
 import { useI18n } from "../i18n";
+import { api, type EventPayload } from "../lib/api";
 
-const timeLabels = ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00"];
+const gridStartMinute = 7 * 60;
+const gridEndMinute = 19 * 60;
+const hourSlotHeight = 70;
+const minuteHeight = hourSlotHeight / 60;
+const hourSlots = Array.from(
+  { length: (gridEndMinute - gridStartMinute) / 60 },
+  (_, index) => {
+    const minute = gridStartMinute + index * 60;
+    return `${String(Math.floor(minute / 60)).padStart(2, "0")}:00`;
+  }
+);
+
+type EventFormState = {
+  title: string;
+  date: string;
+  start: string;
+  end: string;
+  description: string;
+  location: string;
+};
+
+const emptyForm = (date: string): EventFormState => ({
+  title: "",
+  date,
+  start: "09:00",
+  end: "10:00",
+  description: "",
+  location: ""
+});
+
+function getWeekKey(date: Date): string {
+  return `${getISOWeekYear(date)}-W${String(getISOWeek(date)).padStart(2, "0")}`;
+}
+
+function eventToForm(event: ScheduleEventRecord): EventFormState {
+  return {
+    title: event.title,
+    date: event.date,
+    start: formatMinutesToTime(event.startMinute),
+    end: formatMinutesToTime(event.endMinute),
+    description: event.description ?? "",
+    location: event.location ?? ""
+  };
+}
+
+function eventPayload(form: EventFormState): EventPayload {
+  return {
+    title: form.title.trim(),
+    date: form.date,
+    start: form.start,
+    end: form.end,
+    description: form.description.trim() || undefined,
+    location: form.location.trim() || undefined
+  };
+}
 
 export function WeekPage() {
+  const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<ScheduleEventRecord | null>(
+    null
+  );
+  const [form, setForm] = useState(() =>
+    emptyForm(format(new Date(), "yyyy-MM-dd"))
+  );
+  const [todoTitle, setTodoTitle] = useState("");
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
-  const today = useMemo(() => new Date(), []);
-  const weekStart = useMemo(() => startOfISOWeek(today), [today]);
+  const { showToast } = useToast();
+
+  const weekStart = useMemo(() => startOfISOWeek(anchorDate), [anchorDate]);
+  const weekKey = useMemo(() => getWeekKey(weekStart), [weekStart]);
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, index) => {
@@ -19,16 +117,155 @@ export function WeekPage() {
           key: format(date, "yyyy-MM-dd"),
           name: formatDate(date, { weekday: "short" }),
           date: formatDate(date, { month: "short", day: "numeric" }),
-          isToday: format(date, "yyyy-MM-dd") === format(today, "yyyy-MM-dd"),
+          isToday:
+            format(date, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd"),
           isWeekend: index >= 5
         };
       }),
-    [formatDate, today, weekStart]
+    [formatDate, weekStart]
   );
   const weekRange = `${formatDate(weekStart, { month: "short", day: "numeric" })} - ${formatDate(
     addDays(weekStart, 6),
     { month: "short", day: "numeric", year: "numeric" }
   )}`;
+
+  const weekQuery = useQuery({
+    queryKey: ["week-plan", weekKey],
+    queryFn: () => api.getScopePlan("week", weekKey)
+  });
+
+  const todayQuery = useQuery({
+    queryKey: ["day-plan", todayKey],
+    queryFn: () => api.getDayPlan(todayKey)
+  });
+
+  const invalidateWeek = () =>
+    queryClient.invalidateQueries({ queryKey: ["week-plan", weekKey] });
+  const invalidateToday = () =>
+    queryClient.invalidateQueries({ queryKey: ["day-plan", todayKey] });
+
+  const createEvent = useMutation({
+    mutationFn: api.createEvent,
+    onSuccess: () => {
+      void invalidateWeek();
+      setDialogOpen(false);
+      showToast({ type: "success", title: t("week.eventSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.eventSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const updateEvent = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<EventPayload> }) =>
+      api.updateEvent(id, input),
+    onSuccess: () => {
+      void invalidateWeek();
+      setDialogOpen(false);
+      setEditingEvent(null);
+      showToast({ type: "success", title: t("week.eventSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.eventSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const deleteEvent = useMutation({
+    mutationFn: api.deleteEvent,
+    onSuccess: () => {
+      void invalidateWeek();
+      setDialogOpen(false);
+      setEditingEvent(null);
+      showToast({ type: "success", title: t("week.eventDeleted") });
+    }
+  });
+
+  const toggleEventStatus = useMutation({
+    mutationFn: ({
+      id,
+      status
+    }: {
+      id: string;
+      status: ScheduleEventRecord["status"];
+    }) => api.updateEvent(id, { status }),
+    onSuccess: () => void invalidateWeek(),
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.eventSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const createTodo = useMutation({
+    mutationFn: api.createTodo,
+    onSuccess: () => {
+      setTodoTitle("");
+      void invalidateWeek();
+      void invalidateToday();
+    }
+  });
+
+  const updateTodo = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
+      api.updateTodo(id, { status }),
+    onSuccess: () => {
+      void invalidateWeek();
+      void invalidateToday();
+    }
+  });
+
+  const openCreateDialog = (date = format(weekStart, "yyyy-MM-dd")) => {
+    setEditingEvent(null);
+    setForm(emptyForm(date));
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (event: ScheduleEventRecord) => {
+    setEditingEvent(event);
+    setForm(eventToForm(event));
+    setDialogOpen(true);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const payload = eventPayload(form);
+    if (editingEvent) {
+      updateEvent.mutate({ id: editingEvent.id, input: payload });
+    } else {
+      createEvent.mutate(payload);
+    }
+  };
+
+  const handleTodoSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const title = todoTitle.trim();
+    if (!title) {
+      return;
+    }
+    createTodo.mutate({ title, date: todayKey, priority: "MEDIUM" });
+  };
+
+  const eventsByDate = new Map<string, ScheduleEventRecord[]>();
+  for (const event of weekQuery.data?.events ?? []) {
+    eventsByDate.set(event.date, [
+      ...(eventsByDate.get(event.date) ?? []),
+      event
+    ]);
+  }
+
+  const toggleEvent = (event: ScheduleEventRecord) => {
+    toggleEventStatus.mutate({
+      id: event.id,
+      status: event.status === "DONE" ? "PLANNED" : "DONE"
+    });
+  };
 
   return (
     <div className="page-stack">
@@ -39,98 +276,337 @@ export function WeekPage() {
           <p className="page-description">{t("week.description")}</p>
         </div>
         <div className="topbar-actions">
-          <Button variant="secondary" icon={<ChevronLeft size={16} />} aria-label={t("week.previous")} />
-          <Button variant="secondary" icon={<CalendarPlus size={16} />}>
+          <Button
+            variant="secondary"
+            icon={<ChevronLeft size={16} />}
+            aria-label={t("week.previous")}
+            onClick={() => setAnchorDate(addDays(anchorDate, -7))}
+          />
+          <Button
+            variant="secondary"
+            icon={<CalendarPlus size={16} />}
+            onClick={() => setAnchorDate(new Date())}
+          >
             {t("common.today")}
           </Button>
-          <Button variant="secondary" icon={<ChevronRight size={16} />} aria-label={t("week.next")} />
-          <Button icon={<Plus size={16} />} onClick={() => setDialogOpen(true)}>
+          <Button
+            variant="secondary"
+            icon={<ChevronRight size={16} />}
+            aria-label={t("week.next")}
+            onClick={() => setAnchorDate(addDays(anchorDate, 7))}
+          />
+          <Button icon={<Plus size={16} />} onClick={() => openCreateDialog()}>
             {t("common.add")}
           </Button>
         </div>
       </header>
 
-      <div className="workspace-grid">
-        <section className="calendar-scroll" aria-label={t("week.calendarLabel")}>
-          <div className="calendar-board">
-            <div className="calendar-head">
-              <div className="calendar-time">{t("week.time")}</div>
-              {days.map((day) => (
-                <div
-                  key={day.key}
-                  className={`calendar-cell ${day.isToday ? "day-today" : ""} ${
-                    day.isWeekend ? "day-weekend" : ""
-                  }`}
-                >
-                  <div className="day-head">
-                    <span className="day-name">{day.name}</span>
-                    <span className="day-date">{day.date}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="calendar-grid">
-              {timeLabels.map((time) => (
-                <div className="time-row" key={time}>
-                  <div className="calendar-time time-slot">{time}</div>
-                  {days.map((day, index) => (
-                    <div key={`${day.key}-${time}`} className="calendar-cell time-slot">
-                      {time === "09:00" && index === 1 ? (
-                        <div className="timeline-card">
-                          <strong>{t("week.sampleEvent")}</strong>
-                          <span className="muted">09:00-10:00</span>
-                        </div>
-                      ) : null}
+      {weekQuery.isLoading ? (
+        <LoadingState title={t("common.loading")} />
+      ) : null}
+      {weekQuery.isError ? (
+        <ErrorState
+          title={t("week.loadFailed")}
+          description={(weekQuery.error as Error).message}
+        />
+      ) : null}
+
+      {weekQuery.data ? (
+        <div className="workspace-grid">
+          <section
+            className="calendar-scroll"
+            aria-label={t("week.calendarLabel")}
+          >
+            <div className="calendar-board">
+              <div className="calendar-head">
+                <div className="calendar-time">{t("week.time")}</div>
+                {days.map((day) => (
+                  <Link
+                    key={day.key}
+                    to={`/day/${day.key}`}
+                    className={`calendar-cell ${day.isToday ? "day-today" : ""} ${
+                      day.isWeekend ? "day-weekend" : ""
+                    }`}
+                  >
+                    <div className="day-head">
+                      <span className="day-name">{day.name}</span>
+                      <span className="day-date">{day.date}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+              <div
+                className="calendar-grid"
+                style={
+                  {
+                    "--calendar-body-height": `${(gridEndMinute - gridStartMinute) * minuteHeight}px`
+                  } as CSSProperties
+                }
+              >
+                <div className="calendar-time-column">
+                  {hourSlots.map((time) => (
+                    <div className="calendar-time time-slot" key={time}>
+                      {time}
                     </div>
                   ))}
                 </div>
-              ))}
+                {days.map((day) => (
+                  <div
+                    key={day.key}
+                    className="calendar-cell calendar-day-column time-slot"
+                  >
+                    {(eventsByDate.get(day.key) ?? []).map((event) => {
+                      const top =
+                        Math.max(0, event.startMinute - gridStartMinute) *
+                        minuteHeight;
+                      const height = Math.max(
+                        44,
+                        (event.endMinute - event.startMinute) * minuteHeight
+                      );
+                      return (
+                        <button
+                          key={event.id}
+                          className={`timeline-card timeline-card--${event.status.toLowerCase()}`}
+                          style={{
+                            top: `${top}px`,
+                            height: `${height}px`
+                          }}
+                          onClick={() => openEditDialog(event)}
+                        >
+                          <span className="timeline-card__main">
+                            <strong
+                              className={
+                                event.status === "DONE" ? "is-complete" : ""
+                              }
+                            >
+                              {event.title}
+                            </strong>
+                            <span className="muted">
+                              {formatMinutesToTime(event.startMinute)}-
+                              {formatMinutesToTime(event.endMinute)}
+                            </span>
+                            {event.location ? (
+                              <span className="muted">{event.location}</span>
+                            ) : null}
+                          </span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            className="timeline-card__toggle"
+                            aria-label={t("week.toggleEvent")}
+                            onClick={(clickEvent) => {
+                              clickEvent.stopPropagation();
+                              toggleEvent(event);
+                            }}
+                            onKeyDown={(keyEvent) => {
+                              if (
+                                keyEvent.key === "Enter" ||
+                                keyEvent.key === " "
+                              ) {
+                                keyEvent.preventDefault();
+                                keyEvent.stopPropagation();
+                                toggleEvent(event);
+                              }
+                            }}
+                          >
+                            {event.status === "DONE" ? (
+                              <CircleCheck size={16} />
+                            ) : (
+                              <Circle size={16} />
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Plus size={14} />}
+                      onClick={() => openCreateDialog(day.key)}
+                    >
+                      {t("week.addHere")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <aside className="surface-band">
-          <div className="section-heading">
-            <h2>{t("week.focus")}</h2>
-            <Goal size={18} />
-          </div>
-          <ul className="status-list">
-            <li className="status-row">
-              <span className="status-dot" />
-              <span>{t("week.goalOne")}</span>
-              <span className="muted">{t("week.goalOneMeta")}</span>
-            </li>
-            <li className="status-row">
-              <span className="status-dot status-dot--amber" />
-              <span>{t("week.goalTwo")}</span>
-              <span className="muted">{t("common.open")}</span>
-            </li>
-          </ul>
-          <EmptyState title={t("week.emptyTitle")} description={t("week.emptyDescription")} />
-        </aside>
-      </div>
+          <aside className="surface-band">
+            <div className="section-heading">
+              <h2>{t("week.focus")}</h2>
+              <Goal size={18} />
+            </div>
+            {weekQuery.data.goals.length > 0 ? (
+              <ul className="status-list">
+                {weekQuery.data.goals.map((goal) => (
+                  <li className="status-row" key={goal.id}>
+                    <span
+                      className={
+                        goal.status === "DONE"
+                          ? "status-dot"
+                          : "status-dot status-dot--amber"
+                      }
+                    />
+                    <span>{goal.title}</span>
+                    <span className="muted">
+                      {goal.status === "DONE"
+                        ? t("common.done")
+                        : t("common.open")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                title={t("week.emptyTitle")}
+                description={t("week.emptyDescription")}
+              />
+            )}
+
+            <div className="section-heading">
+              <h3>{t("week.todos")}</h3>
+              <CheckCircle2 size={18} />
+            </div>
+            <form className="inline-form" onSubmit={handleTodoSubmit}>
+              <Input
+                label={t("week.todoTitle")}
+                value={todoTitle}
+                onChange={(event) => setTodoTitle(event.target.value)}
+              />
+              <Button type="submit" size="sm" disabled={createTodo.isPending}>
+                {t("common.add")}
+              </Button>
+            </form>
+            <ul className="status-list">
+              {(todayQuery.data?.todos ?? []).map((todo) => (
+                <li className="status-row" key={todo.id}>
+                  <button
+                    className={
+                      todo.status === "DONE"
+                        ? "status-dot"
+                        : "status-dot status-dot--coral"
+                    }
+                    aria-label={t("week.toggleTodo")}
+                    onClick={() =>
+                      updateTodo.mutate({
+                        id: todo.id,
+                        status: todo.status === "DONE" ? "OPEN" : "DONE"
+                      })
+                    }
+                  />
+                  <span className={todo.status === "DONE" ? "is-complete" : ""}>
+                    {todo.title}
+                  </span>
+                  <span className="muted">
+                    {formatDate(parseISO(todo.date), {
+                      month: "short",
+                      day: "numeric"
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      ) : null}
 
       <Dialog
         open={dialogOpen}
-        title={t("week.quickAddTitle")}
+        title={
+          editingEvent ? t("week.editEventTitle") : t("week.quickAddTitle")
+        }
         description={t("week.quickAddDescription")}
         closeLabel={t("common.close")}
         onClose={() => setDialogOpen(false)}
         footer={
           <>
+            {editingEvent ? (
+              <Button
+                type="button"
+                variant="danger"
+                icon={<Trash2 size={16} />}
+                onClick={() => deleteEvent.mutate(editingEvent.id)}
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={() => setDialogOpen(false)}>{t("common.createDraft")}</Button>
+            <Button
+              type="submit"
+              form="event-form"
+              icon={editingEvent ? <Pencil size={16} /> : <Plus size={16} />}
+            >
+              {t("common.save")}
+            </Button>
           </>
         }
       >
-        <div className="two-column-grid">
-          <Input label={t("common.title")} placeholder={t("week.titlePlaceholder")} />
-          <Input label={t("common.date")} type="date" defaultValue={format(today, "yyyy-MM-dd")} />
-          <Input label={t("common.start")} type="time" defaultValue="09:00" />
-          <Input label={t("common.end")} type="time" defaultValue="10:00" />
-        </div>
+        <form id="event-form" className="page-stack" onSubmit={handleSubmit}>
+          <Input
+            label={t("common.title")}
+            placeholder={t("week.titlePlaceholder")}
+            value={form.title}
+            required
+            onChange={(event) =>
+              setForm((current) => ({ ...current, title: event.target.value }))
+            }
+          />
+          <div className="two-column-grid">
+            <Input
+              label={t("common.date")}
+              type="date"
+              value={form.date}
+              required
+              onChange={(event) =>
+                setForm((current) => ({ ...current, date: event.target.value }))
+              }
+            />
+            <Input
+              label={t("week.location")}
+              value={form.location}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  location: event.target.value
+                }))
+              }
+            />
+            <Input
+              label={t("common.start")}
+              type="time"
+              value={form.start}
+              required
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  start: event.target.value
+                }))
+              }
+            />
+            <Input
+              label={t("common.end")}
+              type="time"
+              value={form.end}
+              required
+              onChange={(event) =>
+                setForm((current) => ({ ...current, end: event.target.value }))
+              }
+            />
+          </div>
+          <Textarea
+            label={t("week.notes")}
+            value={form.description}
+            onChange={(event) =>
+              setForm((current) => ({
+                ...current,
+                description: event.target.value
+              }))
+            }
+          />
+        </form>
       </Dialog>
     </div>
   );
