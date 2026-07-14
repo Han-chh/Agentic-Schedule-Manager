@@ -21,3 +21,29 @@
   - Restore tooling is documented first, automation can be expanded later.
 - Next phase:
   - Initialize workspace, tooling, app skeletons, environment config, and loopback-only dev runtime.
+
+## Phase 1
+
+- Completed:
+  - Initialized npm workspace structure with `apps/*` and `packages/*`.
+  - Added React + Vite web shell, Fastify server, CLI entrypoint, shared config, and API envelope helpers.
+  - Added root scripts for dev, build, start, test, lint, typecheck, and CLI execution.
+  - Bound server and web defaults to `127.0.0.1`.
+  - Added `.env.example`, root README, ESLint, Prettier, Vitest, and Playwright configuration.
+  - Added a health endpoint test and verified CLI health output.
+- Tests:
+  - `npm run lint`
+  - `npm run typecheck`
+  - `npm run test`
+  - `npm run build`
+  - Verified `npm run start` serves the built frontend on `http://127.0.0.1:3001/`
+- Key decisions:
+  - Keep production start simple by letting Fastify serve the built Vite assets.
+  - Use a minimal shared package first, then expand it in Phase 2 with time and scope utilities.
+  - Keep CLI available from the start so later commands extend an established surface.
+- Known limitations:
+  - No persistence or business entities yet.
+  - UI routes beyond the home shell are placeholders.
+  - CLI currently exposes health only.
+- Next phase:
+  - Implement SQLite schema, migrations, repositories, time utilities, scope utilities, and conflict-safe domain services.

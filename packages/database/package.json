@@ -1,0 +1,5 @@
+{
+  "name": "@schedule/database",
+  "private": true,
+  "type": "module"
+}

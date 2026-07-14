@@ -1,0 +1,8 @@
+{
+  "name": "@schedule/cli",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "schedule-cli": "./dist/index.js"
+  }
+}
