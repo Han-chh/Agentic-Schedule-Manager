@@ -38,6 +38,19 @@ const scopeTypeByRoute: Record<ReviewPageProps["scope"], ScopeType> = {
   year: "YEARLY"
 };
 
+const yearComparisonCountStorageKey = "schedule-manager-year-comparison-count";
+
+function getStoredYearComparisonInput(): string {
+  if (typeof window === "undefined") {
+    return "5";
+  }
+
+  const storedValue = window.localStorage.getItem(
+    yearComparisonCountStorageKey
+  );
+  return storedValue && /^[1-9]\d*$/.test(storedValue) ? storedValue : "5";
+}
+
 function getComparisonKeys(
   scope: ReviewPageProps["scope"],
   scopeKey: string,
@@ -80,7 +93,9 @@ export function ReviewPage({ scope }: ReviewPageProps) {
   const params = useParams();
   const [goalTitle, setGoalTitle] = useState("");
   const [reflection, setReflection] = useState("");
-  const [yearComparisonInput, setYearComparisonInput] = useState("5");
+  const [yearComparisonInput, setYearComparisonInput] = useState(
+    getStoredYearComparisonInput
+  );
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const { showToast } = useToast();
@@ -131,6 +146,15 @@ export function ReviewPage({ scope }: ReviewPageProps) {
       setReflection(reviewQuery.data.reflection?.content ?? "");
     }
   }, [reviewQuery.data]);
+
+  useEffect(() => {
+    if (scope === "year" && yearComparisonCount !== null) {
+      window.localStorage.setItem(
+        yearComparisonCountStorageKey,
+        String(yearComparisonCount)
+      );
+    }
+  }, [scope, yearComparisonCount]);
 
   useEffect(() => {
     if (scope !== "year") {
@@ -442,19 +466,6 @@ export function ReviewPage({ scope }: ReviewPageProps) {
                         </span>
                       ) : null}
                     </label>
-                    <div
-                      className="shortcut-hints"
-                      aria-label={t("review.yearShortcutsLabel")}
-                    >
-                      <span>
-                        <kbd>[</kbd>/<kbd>]</kbd>{" "}
-                        {t("review.shortcutAdjustYears")}
-                      </span>
-                      <span>
-                        <kbd>1</kbd>/<kbd>5</kbd>/<kbd>0</kbd>{" "}
-                        {t("review.shortcutJumpYears")}
-                      </span>
-                    </div>
                   </div>
                 ) : (
                   <BarChart3 size={18} />
