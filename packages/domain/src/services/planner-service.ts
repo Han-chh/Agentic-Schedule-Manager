@@ -11,7 +11,11 @@ import {
   getYearDateRange,
   getYearKey
 } from "../../../shared/src/date/scope";
-import { ensureMinuteRange, parseTimeToMinutes } from "../../../shared/src/date/time";
+import {
+  ensureMinuteRange,
+  formatMinutesToTime,
+  parseTimeToMinutes
+} from "../../../shared/src/date/time";
 import type {
   AppSettingRecord,
   CategoryRecord,
@@ -62,6 +66,15 @@ type ImportedEntityType = ImportRecordRecord["entityType"];
 
 class DryRunRollback extends Error {}
 
+type ExportRecordLike = {
+  id?: string;
+  [key: string]: unknown;
+};
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -100,6 +113,56 @@ function appErrorToFailure(
     externalId,
     code: "IMPORT_RECORD_FAILED",
     message: error instanceof Error ? error.message : "Import record failed."
+  };
+}
+
+function normalizeImportPayload(input: ImportPayloadInput): ImportPayloadInput {
+  return {
+    ...input,
+    events: (input.events ?? []).map((event) => {
+      const record = event as ExportRecordLike;
+      return {
+        ...event,
+        externalId: event.externalId ?? (typeof record.id === "string" ? record.id : undefined),
+        description: optionalString(record.description),
+        categoryId: optionalString(record.categoryId),
+        location: optionalString(record.location),
+        color: optionalString(record.color),
+        start:
+          event.start ??
+          (typeof record.startMinute === "number" ? formatMinutesToTime(record.startMinute) : undefined),
+        end:
+          event.end ??
+          (typeof record.endMinute === "number" ? formatMinutesToTime(record.endMinute) : undefined)
+      };
+    }),
+    todos: (input.todos ?? []).map((todo) => {
+      const record = todo as ExportRecordLike;
+      return {
+        ...todo,
+        externalId: todo.externalId ?? (typeof record.id === "string" ? record.id : undefined),
+        description: optionalString(record.description),
+        categoryId: optionalString(record.categoryId),
+        dueTime:
+          todo.dueTime ??
+          (typeof record.dueMinute === "number" ? formatMinutesToTime(record.dueMinute) : undefined)
+      };
+    }),
+    goals: (input.goals ?? []).map((goal) => {
+      const record = goal as ExportRecordLike;
+      return {
+        ...goal,
+        externalId: goal.externalId ?? (typeof record.id === "string" ? record.id : undefined),
+        description: optionalString(record.description)
+      };
+    }),
+    reflections: (input.reflections ?? []).map((reflection) => {
+      const record = reflection as ExportRecordLike;
+      return {
+        ...reflection,
+        externalId: reflection.externalId ?? (typeof record.id === "string" ? record.id : undefined)
+      };
+    })
   };
 }
 
@@ -202,7 +265,7 @@ export class PlannerService {
       description: parsed.description ?? null,
       priority: parsed.priority ?? "MEDIUM",
       dueMinute: parsed.dueTime ? parseTimeToMinutes(parsed.dueTime) : null,
-      status: "OPEN",
+      status: parsed.status ?? "OPEN",
       sortOrder: 0,
       categoryId: parsed.categoryId ?? null,
       createdAt: timestamp,
@@ -510,7 +573,7 @@ export class PlannerService {
   }
 
   importData(input: ImportPayloadInput, optionInput: ImportOptionsInput = {}): ImportResult {
-    const payload = parseSchema(importPayloadSchema, input);
+    const payload = parseSchema(importPayloadSchema, normalizeImportPayload(input));
     const options = parseSchema(importOptionsSchema, optionInput);
     const mode: ImportBatchRecord["mode"] = options.dryRun
       ? "DRY_RUN"

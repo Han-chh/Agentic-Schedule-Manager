@@ -106,6 +106,99 @@ describe("schedule cli", () => {
     fs.rmSync(reflectionPath, { force: true });
   });
 
+  it("imports a JSON export on another database", () => {
+    const sourceEnv = createCliEnv();
+    const targetEnv = createCliEnv();
+    const exportPath = path.join(os.tmpdir(), `schedule-export-${crypto.randomUUID()}.json`);
+
+    const event = JSON.parse(
+      runCli(
+        [
+          "event",
+          "create",
+          "--date",
+          "2026-07-14",
+          "--title",
+          "Cross-device event",
+          "--start",
+          "13:00",
+          "--end",
+          "14:00",
+          "--json"
+        ],
+        sourceEnv
+      )
+    ).data;
+    runCli(["event", "complete", "--id", event.id, "--json"], sourceEnv);
+
+    const todo = JSON.parse(
+      runCli(
+        [
+          "todo",
+          "create",
+          "--date",
+          "2026-07-14",
+          "--title",
+          "Cross-device todo",
+          "--priority",
+          "HIGH",
+          "--json"
+        ],
+        sourceEnv
+      )
+    ).data;
+    runCli(["todo", "complete", "--id", todo.id, "--json"], sourceEnv);
+
+    runCli(
+      [
+        "goal",
+        "create",
+        "--scope",
+        "daily",
+        "--scope-key",
+        "2026-07-14",
+        "--title",
+        "Cross-device goal",
+        "--status",
+        "DONE",
+        "--json"
+      ],
+      sourceEnv
+    );
+    runCli(
+      [
+        "reflection",
+        "set",
+        "--scope",
+        "daily",
+        "--scope-key",
+        "2026-07-14",
+        "--content",
+        "Cross-device reflection",
+        "--json"
+      ],
+      sourceEnv
+    );
+
+    const exported = JSON.parse(runCli(["export", "--json"], sourceEnv)).data;
+    fs.writeFileSync(exportPath, JSON.stringify(exported, null, 2));
+    const importResult = JSON.parse(runCli(["import", exportPath, "--json"], targetEnv)).data;
+    expect(importResult.summary.failed).toBe(0);
+
+    const targetDay = JSON.parse(
+      runCli(["day", "get", "--date", "2026-07-14", "--json"], targetEnv)
+    ).data;
+    expect(targetDay.events[0].title).toBe("Cross-device event");
+    expect(targetDay.events[0].status).toBe("DONE");
+    expect(targetDay.todos[0].title).toBe("Cross-device todo");
+    expect(targetDay.todos[0].status).toBe("DONE");
+    expect(targetDay.goals[0].title).toBe("Cross-device goal");
+    expect(targetDay.goals[0].status).toBe("DONE");
+    expect(targetDay.reflection.content).toBe("Cross-device reflection");
+
+    fs.rmSync(exportPath, { force: true });
+  });
+
   it("imports JSON files idempotently", () => {
     const env = createCliEnv();
     const importPath = path.join(os.tmpdir(), `plan-${crypto.randomUUID()}.json`);

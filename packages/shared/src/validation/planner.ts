@@ -31,7 +31,8 @@ const todoCreateInputSchema = z.object({
   description: z.string().max(5000).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
   dueTime: z.string().optional(),
-  categoryId: z.string().optional()
+  categoryId: z.string().optional(),
+  status: z.enum(["OPEN", "DONE"]).optional()
 });
 
 export const todoCreateSchema = todoCreateInputSchema;

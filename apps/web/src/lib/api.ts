@@ -1,7 +1,9 @@
 import type { ApiEnvelope } from "@schedule/shared/api/envelope";
 import type { ScopeType } from "@schedule/shared/date/scope";
 import type {
+  ExportData,
   GoalRecord,
+  ImportResult,
   ReflectionRecord,
   ScheduleEventRecord,
   TodoRecord
@@ -71,6 +73,13 @@ export type GoalPayload = {
   title: string;
   description?: string;
   status?: GoalRecord["status"];
+};
+
+export type ImportOptions = {
+  dryRun?: boolean;
+  atomic?: boolean;
+  continueOnError?: boolean;
+  source?: string;
 };
 
 async function request<T>(
@@ -154,5 +163,34 @@ export const api = {
         body: { content }
       }
     );
+  },
+  exportData() {
+    return request<ExportData>("/api/export");
+  },
+  importData(input: ExportData, options: ImportOptions = {}) {
+    const params = new URLSearchParams();
+    if (options.dryRun !== undefined) {
+      params.set("dryRun", String(options.dryRun));
+    }
+    if (options.atomic !== undefined) {
+      params.set("atomic", String(options.atomic));
+    }
+    if (options.continueOnError !== undefined) {
+      params.set("continueOnError", String(options.continueOnError));
+    }
+    if (options.source) {
+      params.set("source", options.source);
+    }
+    const query = params.toString();
+    return request<ImportResult>(`/api/import${query ? `?${query}` : ""}`, {
+      method: "POST",
+      body: input
+    });
+  },
+  backupData(outputDir?: string) {
+    return request<{ path: string }>("/api/backup", {
+      method: "POST",
+      body: outputDir ? { outputDir } : {}
+    });
   }
 };

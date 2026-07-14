@@ -750,6 +750,12 @@ button.status-dot {
   margin: var(--space-1) 0 0;
 }
 
+.settings-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
