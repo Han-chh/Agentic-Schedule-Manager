@@ -143,6 +143,8 @@ export function WeekPage() {
     emptyTodoForm(format(new Date(), "yyyy-MM-dd"))
   );
   const [todoTitle, setTodoTitle] = useState("");
+  const [todoPriority, setTodoPriority] =
+    useState<TodoRecord["priority"]>("MEDIUM");
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
@@ -248,6 +250,7 @@ export function WeekPage() {
     mutationFn: api.createTodo,
     onSuccess: () => {
       setTodoTitle("");
+      setTodoPriority("MEDIUM");
       void invalidateWeek();
       void invalidateToday();
     }
@@ -325,7 +328,7 @@ export function WeekPage() {
     if (!title) {
       return;
     }
-    createTodo.mutate({ title, date: todayKey, priority: "MEDIUM" });
+    createTodo.mutate({ title, date: todayKey, priority: todoPriority });
   };
 
   const handleTodoEditSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -447,12 +450,25 @@ export function WeekPage() {
                     className="calendar-cell calendar-day-column time-slot"
                   >
                     {(eventsByDate.get(day.key) ?? []).map((event) => {
+                      if (
+                        event.endMinute <= gridStartMinute ||
+                        event.startMinute >= gridEndMinute
+                      ) {
+                        return null;
+                      }
+                      const visibleStartMinute = Math.max(
+                        gridStartMinute,
+                        event.startMinute
+                      );
+                      const visibleEndMinute = Math.min(
+                        gridEndMinute,
+                        event.endMinute
+                      );
                       const top =
-                        Math.max(0, event.startMinute - gridStartMinute) *
-                        minuteHeight;
+                        (visibleStartMinute - gridStartMinute) * minuteHeight;
                       const height = Math.max(
                         58,
-                        (event.endMinute - event.startMinute) * minuteHeight
+                        (visibleEndMinute - visibleStartMinute) * minuteHeight
                       );
                       return (
                         <button
@@ -551,12 +567,31 @@ export function WeekPage() {
               <h3>{t("week.todos")}</h3>
               <CheckCircle2 size={18} />
             </div>
-            <form className="inline-form" onSubmit={handleTodoSubmit}>
+            <form
+              className="inline-form todo-create-form"
+              onSubmit={handleTodoSubmit}
+            >
               <Input
                 label={t("week.todoTitle")}
                 value={todoTitle}
                 onChange={(event) => setTodoTitle(event.target.value)}
               />
+              <label className="input-field compact-field">
+                <span className="input-label">{t("week.todoPriority")}</span>
+                <select
+                  className="input-control"
+                  value={todoPriority}
+                  onChange={(event) =>
+                    setTodoPriority(
+                      event.target.value as TodoRecord["priority"]
+                    )
+                  }
+                >
+                  <option value="LOW">{t("week.priorityLow")}</option>
+                  <option value="MEDIUM">{t("week.priorityMedium")}</option>
+                  <option value="HIGH">{t("week.priorityHigh")}</option>
+                </select>
+              </label>
               <Button type="submit" size="sm" disabled={createTodo.isPending}>
                 {t("common.add")}
               </Button>
@@ -565,11 +600,8 @@ export function WeekPage() {
               {(todayQuery.data?.todos ?? []).map((todo) => (
                 <li className="status-row" key={todo.id}>
                   <button
-                    className={
-                      todo.status === "DONE"
-                        ? "status-dot"
-                        : "status-dot status-dot--coral"
-                    }
+                    type="button"
+                    className="complete-toggle"
                     aria-label={t("week.toggleTodo")}
                     onClick={() =>
                       toggleTodo.mutate({
@@ -577,7 +609,13 @@ export function WeekPage() {
                         status: todo.status === "DONE" ? "OPEN" : "DONE"
                       })
                     }
-                  />
+                  >
+                    {todo.status === "DONE" ? (
+                      <CircleCheck size={18} />
+                    ) : (
+                      <Circle size={18} />
+                    )}
+                  </button>
                   <button
                     type="button"
                     className={`text-action ${todo.status === "DONE" ? "is-complete" : ""}`}
@@ -585,7 +623,11 @@ export function WeekPage() {
                   >
                     {todo.title}
                   </button>
-                  <span className="muted">
+                  <span
+                    className={
+                      todo.status === "DONE" ? "muted is-complete" : "muted"
+                    }
+                  >
                     {formatDate(parseISO(todo.date), {
                       month: "short",
                       day: "numeric"

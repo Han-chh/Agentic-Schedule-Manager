@@ -71,6 +71,8 @@ export function DayPage() {
   const [reflection, setReflection] = useState("");
   const [reflectionLoaded, setReflectionLoaded] = useState(false);
   const [todoTitle, setTodoTitle] = useState("");
+  const [todoPriority, setTodoPriority] =
+    useState<TodoRecord["priority"]>("MEDIUM");
   const [todoDialogOpen, setTodoDialogOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<TodoRecord | null>(null);
   const [todoForm, setTodoForm] = useState(() => emptyTodoForm(date));
@@ -128,6 +130,7 @@ export function DayPage() {
     mutationFn: api.createTodo,
     onSuccess: () => {
       setTodoTitle("");
+      setTodoPriority("MEDIUM");
       void invalidateDay();
     }
   });
@@ -208,7 +211,7 @@ export function DayPage() {
     event.preventDefault();
     const title = todoTitle.trim();
     if (title) {
-      createTodo.mutate({ title, date, priority: "MEDIUM" });
+      createTodo.mutate({ title, date, priority: todoPriority });
     }
   };
 
@@ -224,6 +227,18 @@ export function DayPage() {
       return;
     }
     updateTodo.mutate({ id: editingTodo.id, input: todoPayload(todoForm) });
+  };
+
+  const formatPriority = (priority: TodoRecord["priority"]) => {
+    switch (priority) {
+      case "LOW":
+        return t("week.priorityLow");
+      case "HIGH":
+        return t("week.priorityHigh");
+      case "MEDIUM":
+      default:
+        return t("week.priorityMedium");
+    }
   };
 
   const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -289,7 +304,8 @@ export function DayPage() {
                     {dayQuery.data.events.map((event) => (
                       <li className="status-row" key={event.id}>
                         <button
-                          className="status-dot"
+                          type="button"
+                          className="complete-toggle"
                           aria-label={t("week.toggleEvent")}
                           onClick={() =>
                             updateEvent.mutate({
@@ -298,7 +314,13 @@ export function DayPage() {
                                 event.status === "DONE" ? "PLANNED" : "DONE"
                             })
                           }
-                        />
+                        >
+                          {event.status === "DONE" ? (
+                            <CircleCheck size={18} />
+                          ) : (
+                            <Circle size={18} />
+                          )}
+                        </button>
                         <span
                           className={
                             event.status === "DONE" ? "is-complete" : ""
@@ -309,11 +331,6 @@ export function DayPage() {
                         <span className="muted">
                           {formatMinutesToTime(event.startMinute)}-
                           {formatMinutesToTime(event.endMinute)}
-                          {event.status === "DONE" ? (
-                            <CircleCheck size={14} />
-                          ) : (
-                            <Circle size={14} />
-                          )}
                         </span>
                       </li>
                     ))}
@@ -329,12 +346,33 @@ export function DayPage() {
                 title={t("day.todos")}
                 description={t("day.todosDescription")}
               >
-                <form className="inline-form" onSubmit={handleTodoSubmit}>
+                <form
+                  className="inline-form todo-create-form"
+                  onSubmit={handleTodoSubmit}
+                >
                   <Input
                     label={t("week.todoTitle")}
                     value={todoTitle}
                     onChange={(event) => setTodoTitle(event.target.value)}
                   />
+                  <label className="input-field compact-field">
+                    <span className="input-label">
+                      {t("week.todoPriority")}
+                    </span>
+                    <select
+                      className="input-control"
+                      value={todoPriority}
+                      onChange={(event) =>
+                        setTodoPriority(
+                          event.target.value as TodoRecord["priority"]
+                        )
+                      }
+                    >
+                      <option value="LOW">{t("week.priorityLow")}</option>
+                      <option value="MEDIUM">{t("week.priorityMedium")}</option>
+                      <option value="HIGH">{t("week.priorityHigh")}</option>
+                    </select>
+                  </label>
                   <Button type="submit" size="sm" icon={<Plus size={14} />}>
                     {t("common.add")}
                   </Button>
@@ -343,11 +381,8 @@ export function DayPage() {
                   {dayQuery.data.todos.map((todo) => (
                     <li className="status-row" key={todo.id}>
                       <button
-                        className={
-                          todo.status === "DONE"
-                            ? "status-dot"
-                            : "status-dot status-dot--coral"
-                        }
+                        type="button"
+                        className="complete-toggle"
                         aria-label={t("week.toggleTodo")}
                         onClick={() =>
                           toggleTodo.mutate({
@@ -355,7 +390,13 @@ export function DayPage() {
                             status: todo.status === "DONE" ? "OPEN" : "DONE"
                           })
                         }
-                      />
+                      >
+                        {todo.status === "DONE" ? (
+                          <CircleCheck size={18} />
+                        ) : (
+                          <Circle size={18} />
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => openTodoDialog(todo)}
@@ -364,9 +405,11 @@ export function DayPage() {
                         {todo.title}
                       </button>
                       <span
-                        className={todo.status === "DONE" ? "is-complete" : ""}
+                        className={
+                          todo.status === "DONE" ? "muted is-complete" : "muted"
+                        }
                       >
-                        {todo.priority}
+                        {formatPriority(todo.priority)}
                       </span>
                     </li>
                   ))}
