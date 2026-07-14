@@ -30,6 +30,7 @@ The CLI supports the complete agent workflow:
 - Goals: create, list, get, update, complete, reopen, delete for daily, weekly, monthly, and yearly scopes.
 - Reflections: set, get, clear for daily, weekly, monthly, and yearly scopes.
 - Aggregate reads: get day, week, month, and year plans.
+- Weekly view controls: set weekly goals, write weekly reflection, and build per-day weekly comparisons from week/day aggregate reads.
 
 ## Scope Keys
 
@@ -48,3 +49,6 @@ CLI scope names are case-insensitive in normal use. Recommended spellings are `d
 
 Use the explicit `complete` and `reopen` commands when changing completion state.
 
+## Weekly Daily Comparison
+
+To compare each day inside a week, read the weekly aggregate for events and todos, then read each daily aggregate for daily goals. Do not mix weekly goals into the daily rows; weekly goals apply to the whole week.

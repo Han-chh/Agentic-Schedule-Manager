@@ -182,6 +182,18 @@ Scope key formats:
 
 `schedule_year_get`: `{ "scopeKey": "YYYY" }`
 
+## Weekly View Control
+
+Agents can fully control the weekly review surface with existing goal, reflection, and aggregate tools:
+
+- Set weekly goals with `schedule_goal_create` using `scope: "weekly"` and a weekly scope key such as `2026-W29`.
+- Edit, complete, reopen, and delete weekly goals with the standard goal tools.
+- Write weekly reflection with `schedule_reflection_set` using `scope: "weekly"`.
+- Read the weekly aggregate with `schedule_week_get`.
+- Build the week daily comparison by combining `schedule_week_get` for events/todos and seven `schedule_day_get` calls for daily goals.
+
+The daily comparison table should count daily goals from each day only. Weekly goals describe the whole week and should remain separate.
+
 ## MCP Behavior Requirements
 
 - Always return the parsed CLI `data` on success.
@@ -189,4 +201,3 @@ Scope key formats:
 - Do not hide schedule conflicts.
 - Do not infer event times. If no fixed start/end time is present, create a todo instead of an event.
 - Prefer explicit completion tools over generic update calls when toggling completion.
-

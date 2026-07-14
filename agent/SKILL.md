@@ -87,6 +87,17 @@ npm run cli -- month get --scope-key 2026-07 --json
 npm run cli -- year get --scope-key 2026 --json
 ```
 
+Weekly view control:
+
+```bash
+npm run cli -- goal create --scope weekly --scope-key 2026-W29 --title "Protect focused work" --json
+npm run cli -- goal list --scope weekly --scope-key 2026-W29 --json
+npm run cli -- reflection set --scope weekly --scope-key 2026-W29 --content "Weekly review notes." --json
+npm run cli -- reflection get --scope weekly --scope-key 2026-W29 --json
+```
+
+For a weekly daily comparison, call `week get` for the week's events and todos, then call `day get` for each date in the week to retrieve daily goals. Weekly goals belong to the whole week and should not be counted as daily goals.
+
 ## Error Handling
 
 - Exit code `2`: validation error. Ask for missing or corrected fields.
@@ -95,4 +106,3 @@ npm run cli -- year get --scope-key 2026 --json
 - Exit code `5`: import partial failure.
 
 When event creation fails with a schedule conflict, do not silently convert the event into a todo. Ask the user whether to choose another time, update the existing event, or record it as a flexible todo.
-

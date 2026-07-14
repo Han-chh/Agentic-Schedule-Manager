@@ -285,6 +285,17 @@ export function DayPage() {
     return `${Math.round((stats.completedTodoCount / stats.todoCount) * 100)}%`;
   }, [dayQuery.data?.stats]);
 
+  const goalCompletion = useMemo(() => {
+    const currentGoals = dayQuery.data?.goals ?? [];
+    if (currentGoals.length === 0) {
+      return "0%";
+    }
+    const completedGoals = currentGoals.filter(
+      (goal) => goal.status === "DONE"
+    ).length;
+    return `${Math.round((completedGoals / currentGoals.length) * 100)}%`;
+  }, [dayQuery.data?.goals]);
+
   const handleTodoSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const title = todoTitle.trim();
@@ -391,6 +402,12 @@ export function DayPage() {
               </Card>
               <Card title={completion} description={t("review.todosCompleted")}>
                 <CheckCircle2 size={22} />
+              </Card>
+              <Card
+                title={goalCompletion}
+                description={t("review.goalsCompleted")}
+              >
+                <Target size={22} />
               </Card>
             </div>
             <div className="two-column-grid">
