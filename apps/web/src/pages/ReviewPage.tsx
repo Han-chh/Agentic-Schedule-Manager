@@ -309,7 +309,11 @@ export function ReviewPage({ scope }: ReviewPageProps) {
                 <h2>{t("review.goals")}</h2>
                 <Target size={18} />
               </div>
-              <form className="inline-form" onSubmit={handleGoalSubmit}>
+              <form
+                className="inline-form"
+                autoComplete="off"
+                onSubmit={handleGoalSubmit}
+              >
                 <Input
                   label={t("review.goalTitle")}
                   value={goalTitle}
@@ -449,6 +453,7 @@ export function ReviewPage({ scope }: ReviewPageProps) {
                       </span>
                       <input
                         aria-invalid={Boolean(yearComparisonError)}
+                        autoComplete="off"
                         className="input-control"
                         inputMode="numeric"
                         min={1}

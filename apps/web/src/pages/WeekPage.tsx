@@ -4,7 +4,6 @@ import {
   format,
   getISOWeek,
   getISOWeekYear,
-  parseISO,
   startOfISOWeek
 } from "date-fns";
 import {
@@ -126,6 +125,10 @@ function todoPayload(form: TodoFormState): TodoPayload {
     priority: form.priority,
     status: form.status
   };
+}
+
+function priorityClass(priority: TodoRecord["priority"]): string {
+  return `priority-badge priority-badge--${priority.toLowerCase()}`;
 }
 
 export function WeekPage() {
@@ -339,6 +342,18 @@ export function WeekPage() {
     updateTodo.mutate({ id: editingTodo.id, input: todoPayload(todoForm) });
   };
 
+  const formatPriority = (priority: TodoRecord["priority"]) => {
+    switch (priority) {
+      case "LOW":
+        return t("week.priorityLow");
+      case "HIGH":
+        return t("week.priorityHigh");
+      case "MEDIUM":
+      default:
+        return t("week.priorityMedium");
+    }
+  };
+
   const eventsByDate = new Map<string, ScheduleEventRecord[]>();
   for (const event of weekQuery.data?.events ?? []) {
     eventsByDate.set(event.date, [
@@ -353,6 +368,10 @@ export function WeekPage() {
       status: event.status === "DONE" ? "PLANNED" : "DONE"
     });
   };
+
+  const todayTodos = todayQuery.data?.todos ?? [];
+  const openTodos = todayTodos.filter((todo) => todo.status !== "DONE");
+  const doneTodos = todayTodos.filter((todo) => todo.status === "DONE");
 
   return (
     <div className="page-stack">
@@ -471,14 +490,25 @@ export function WeekPage() {
                         (visibleEndMinute - visibleStartMinute) * minuteHeight
                       );
                       return (
-                        <button
+                        <div
                           key={event.id}
+                          role="button"
+                          tabIndex={0}
                           className={`timeline-card timeline-card--${event.status.toLowerCase()}`}
                           style={{
                             top: `${top}px`,
                             height: `${height}px`
                           }}
                           onClick={() => openEditDialog(event)}
+                          onKeyDown={(keyEvent) => {
+                            if (
+                              keyEvent.key === "Enter" ||
+                              keyEvent.key === " "
+                            ) {
+                              keyEvent.preventDefault();
+                              openEditDialog(event);
+                            }
+                          }}
                         >
                           <span className="timeline-card__main">
                             <strong
@@ -496,24 +526,13 @@ export function WeekPage() {
                               <span className="muted">{event.location}</span>
                             ) : null}
                           </span>
-                          <span
-                            role="button"
-                            tabIndex={0}
+                          <button
+                            type="button"
                             className="timeline-card__toggle"
                             aria-label={t("week.toggleEvent")}
                             onClick={(clickEvent) => {
                               clickEvent.stopPropagation();
                               toggleEvent(event);
-                            }}
-                            onKeyDown={(keyEvent) => {
-                              if (
-                                keyEvent.key === "Enter" ||
-                                keyEvent.key === " "
-                              ) {
-                                keyEvent.preventDefault();
-                                keyEvent.stopPropagation();
-                                toggleEvent(event);
-                              }
                             }}
                           >
                             {event.status === "DONE" ? (
@@ -521,8 +540,19 @@ export function WeekPage() {
                             ) : (
                               <Circle size={16} />
                             )}
-                          </span>
-                        </button>
+                          </button>
+                          <button
+                            type="button"
+                            className="timeline-card__delete"
+                            aria-label={t("common.delete")}
+                            onClick={(clickEvent) => {
+                              clickEvent.stopPropagation();
+                              deleteEvent.mutate(event.id);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -569,6 +599,7 @@ export function WeekPage() {
             </div>
             <form
               className="inline-form todo-create-form"
+              autoComplete="off"
               onSubmit={handleTodoSubmit}
             >
               <Input
@@ -579,6 +610,7 @@ export function WeekPage() {
               <label className="input-field compact-field">
                 <span className="input-label">{t("week.todoPriority")}</span>
                 <select
+                  autoComplete="off"
                   className="input-control"
                   value={todoPriority}
                   onChange={(event) =>
@@ -596,9 +628,9 @@ export function WeekPage() {
                 {t("common.add")}
               </Button>
             </form>
-            <ul className="status-list">
-              {(todayQuery.data?.todos ?? []).map((todo) => (
-                <li className="status-row" key={todo.id}>
+            <ul className="status-list todo-list">
+              {openTodos.map((todo) => (
+                <li className="status-row todo-row" key={todo.id}>
                   <button
                     type="button"
                     className="complete-toggle"
@@ -606,33 +638,70 @@ export function WeekPage() {
                     onClick={() =>
                       toggleTodo.mutate({
                         id: todo.id,
-                        status: todo.status === "DONE" ? "OPEN" : "DONE"
+                        status: "DONE"
                       })
                     }
                   >
-                    {todo.status === "DONE" ? (
-                      <CircleCheck size={18} />
-                    ) : (
-                      <Circle size={18} />
-                    )}
+                    <Circle size={18} />
                   </button>
                   <button
                     type="button"
-                    className={`text-action ${todo.status === "DONE" ? "is-complete" : ""}`}
+                    className="text-action"
+                    onClick={() => openTodoDialog(todo)}
+                  >
+                    {todo.title}
+                  </button>
+                  <span className={priorityClass(todo.priority)}>
+                    {formatPriority(todo.priority)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={14} />}
+                    aria-label={t("common.delete")}
+                    onClick={() => deleteTodo.mutate(todo.id)}
+                  />
+                </li>
+              ))}
+              {doneTodos.length > 0 ? (
+                <li className="todo-completed-divider">
+                  <span>{t("common.done")}</span>
+                </li>
+              ) : null}
+              {doneTodos.map((todo) => (
+                <li className="status-row todo-row" key={todo.id}>
+                  <button
+                    type="button"
+                    className="complete-toggle"
+                    aria-label={t("week.toggleTodo")}
+                    onClick={() =>
+                      toggleTodo.mutate({
+                        id: todo.id,
+                        status: "OPEN"
+                      })
+                    }
+                  >
+                    <CircleCheck size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="text-action is-complete"
                     onClick={() => openTodoDialog(todo)}
                   >
                     {todo.title}
                   </button>
                   <span
-                    className={
-                      todo.status === "DONE" ? "muted is-complete" : "muted"
-                    }
+                    className={`${priorityClass(todo.priority)} is-complete`}
                   >
-                    {formatDate(parseISO(todo.date), {
-                      month: "short",
-                      day: "numeric"
-                    })}
+                    {formatPriority(todo.priority)}
                   </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={14} />}
+                    aria-label={t("common.delete")}
+                    onClick={() => deleteTodo.mutate(todo.id)}
+                  />
                 </li>
               ))}
             </ul>
@@ -673,6 +742,7 @@ export function WeekPage() {
         <form
           id="todo-form"
           className="page-stack"
+          autoComplete="off"
           onSubmit={handleTodoEditSubmit}
         >
           <Input
@@ -702,6 +772,7 @@ export function WeekPage() {
             <label className="input-field">
               <span className="input-label">{t("week.todoPriority")}</span>
               <select
+                autoComplete="off"
                 className="input-control"
                 value={todoForm.priority}
                 onChange={(event) =>
@@ -719,6 +790,7 @@ export function WeekPage() {
             <label className="input-field">
               <span className="input-label">{t("week.todoStatus")}</span>
               <select
+                autoComplete="off"
                 className="input-control"
                 value={todoForm.status}
                 onChange={(event) =>
@@ -779,7 +851,12 @@ export function WeekPage() {
           </>
         }
       >
-        <form id="event-form" className="page-stack" onSubmit={handleSubmit}>
+        <form
+          id="event-form"
+          className="page-stack"
+          autoComplete="off"
+          onSubmit={handleSubmit}
+        >
           <Input
             label={t("common.title")}
             placeholder={t("week.titlePlaceholder")}

@@ -66,6 +66,10 @@ function todoPayload(form: TodoFormState): TodoPayload {
   };
 }
 
+function priorityClass(priority: TodoRecord["priority"]): string {
+  return `priority-badge priority-badge--${priority.toLowerCase()}`;
+}
+
 export function DayPage() {
   const { date = format(new Date(), "yyyy-MM-dd") } = useParams();
   const [reflection, setReflection] = useState("");
@@ -185,6 +189,14 @@ export function DayPage() {
       })
   });
 
+  const deleteEvent = useMutation({
+    mutationFn: api.deleteEvent,
+    onSuccess: () => {
+      void invalidateDay();
+      showToast({ type: "success", title: t("week.eventDeleted") });
+    }
+  });
+
   const createGoal = useMutation({
     mutationFn: api.createGoal,
     onSuccess: () => {
@@ -240,6 +252,10 @@ export function DayPage() {
         return t("week.priorityMedium");
     }
   };
+
+  const todos = dayQuery.data?.todos ?? [];
+  const openTodos = todos.filter((todo) => todo.status !== "DONE");
+  const doneTodos = todos.filter((todo) => todo.status === "DONE");
 
   const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -302,7 +318,10 @@ export function DayPage() {
                 {dayQuery.data.events.length > 0 ? (
                   <ul className="status-list">
                     {dayQuery.data.events.map((event) => (
-                      <li className="status-row" key={event.id}>
+                      <li
+                        className="status-row status-row--with-delete"
+                        key={event.id}
+                      >
                         <button
                           type="button"
                           className="complete-toggle"
@@ -332,6 +351,13 @@ export function DayPage() {
                           {formatMinutesToTime(event.startMinute)}-
                           {formatMinutesToTime(event.endMinute)}
                         </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Trash2 size={14} />}
+                          aria-label={t("common.delete")}
+                          onClick={() => deleteEvent.mutate(event.id)}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -348,6 +374,7 @@ export function DayPage() {
               >
                 <form
                   className="inline-form todo-create-form"
+                  autoComplete="off"
                   onSubmit={handleTodoSubmit}
                 >
                   <Input
@@ -360,6 +387,7 @@ export function DayPage() {
                       {t("week.todoPriority")}
                     </span>
                     <select
+                      autoComplete="off"
                       className="input-control"
                       value={todoPriority}
                       onChange={(event) =>
@@ -377,9 +405,9 @@ export function DayPage() {
                     {t("common.add")}
                   </Button>
                 </form>
-                <ul className="status-list">
-                  {dayQuery.data.todos.map((todo) => (
-                    <li className="status-row" key={todo.id}>
+                <ul className="status-list todo-list">
+                  {openTodos.map((todo) => (
+                    <li className="status-row todo-row" key={todo.id}>
                       <button
                         type="button"
                         className="complete-toggle"
@@ -387,30 +415,70 @@ export function DayPage() {
                         onClick={() =>
                           toggleTodo.mutate({
                             id: todo.id,
-                            status: todo.status === "DONE" ? "OPEN" : "DONE"
+                            status: "DONE"
                           })
                         }
                       >
-                        {todo.status === "DONE" ? (
-                          <CircleCheck size={18} />
-                        ) : (
-                          <Circle size={18} />
-                        )}
+                        <Circle size={18} />
                       </button>
                       <button
                         type="button"
                         onClick={() => openTodoDialog(todo)}
-                        className={`text-action ${todo.status === "DONE" ? "is-complete" : ""}`}
+                        className="text-action"
+                      >
+                        {todo.title}
+                      </button>
+                      <span className={priorityClass(todo.priority)}>
+                        {formatPriority(todo.priority)}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        aria-label={t("common.delete")}
+                        onClick={() => deleteTodo.mutate(todo.id)}
+                      />
+                    </li>
+                  ))}
+                  {doneTodos.length > 0 ? (
+                    <li className="todo-completed-divider">
+                      <span>{t("common.done")}</span>
+                    </li>
+                  ) : null}
+                  {doneTodos.map((todo) => (
+                    <li className="status-row todo-row" key={todo.id}>
+                      <button
+                        type="button"
+                        className="complete-toggle"
+                        aria-label={t("week.toggleTodo")}
+                        onClick={() =>
+                          toggleTodo.mutate({
+                            id: todo.id,
+                            status: "OPEN"
+                          })
+                        }
+                      >
+                        <CircleCheck size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openTodoDialog(todo)}
+                        className="text-action is-complete"
                       >
                         {todo.title}
                       </button>
                       <span
-                        className={
-                          todo.status === "DONE" ? "muted is-complete" : "muted"
-                        }
+                        className={`${priorityClass(todo.priority)} is-complete`}
                       >
                         {formatPriority(todo.priority)}
                       </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        aria-label={t("common.delete")}
+                        onClick={() => deleteTodo.mutate(todo.id)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -423,7 +491,11 @@ export function DayPage() {
               <h2>{t("day.goals")}</h2>
               <Target size={18} />
             </div>
-            <form className="inline-form" onSubmit={handleGoalSubmit}>
+            <form
+              className="inline-form"
+              autoComplete="off"
+              onSubmit={handleGoalSubmit}
+            >
               <Input
                 label={t("review.goalTitle")}
                 value={goalTitle}
@@ -526,6 +598,7 @@ export function DayPage() {
         <form
           id="day-todo-form"
           className="page-stack"
+          autoComplete="off"
           onSubmit={handleTodoEditSubmit}
         >
           <Input
@@ -555,6 +628,7 @@ export function DayPage() {
             <label className="input-field">
               <span className="input-label">{t("week.todoPriority")}</span>
               <select
+                autoComplete="off"
                 className="input-control"
                 value={todoForm.priority}
                 onChange={(event) =>
@@ -572,6 +646,7 @@ export function DayPage() {
             <label className="input-field">
               <span className="input-label">{t("week.todoStatus")}</span>
               <select
+                autoComplete="off"
                 className="input-control"
                 value={todoForm.status}
                 onChange={(event) =>
