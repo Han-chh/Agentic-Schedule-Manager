@@ -273,11 +273,16 @@ export class PlannerService {
     return this.repository.listGoals(scopeType, assertScopeKey(scopeType, scopeKey));
   }
 
-  updateGoal(id: string, input: GoalUpdateInput): GoalRecord {
-    const existing = this.repository.getGoal(id);
-    if (!existing) {
+  getGoal(id: string): GoalRecord {
+    const goal = this.repository.getGoal(id);
+    if (!goal) {
       throw new NotFoundError("Goal", id);
     }
+    return goal;
+  }
+
+  updateGoal(id: string, input: GoalUpdateInput): GoalRecord {
+    const existing = this.getGoal(id);
     const parsed = parseSchema(goalUpdateSchema, input);
     const scopeType = parsed.scopeType ?? existing.scopeType;
     const scopeKey = parsed.scopeKey ? assertScopeKey(scopeType, parsed.scopeKey) : existing.scopeKey;

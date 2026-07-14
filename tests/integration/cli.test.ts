@@ -132,4 +132,179 @@ describe("schedule cli", () => {
     expect(second.data.summary).toEqual({ created: 0, skipped: 1, failed: 0 });
     fs.rmSync(importPath, { force: true });
   });
+
+  it("covers the agent planning workflow through CLI commands", () => {
+    const env = createCliEnv();
+
+    const event = JSON.parse(
+      runCli(
+        [
+          "event",
+          "create",
+          "--date",
+          "2026-07-14",
+          "--title",
+          "Doctor visit",
+          "--start",
+          "08:00",
+          "--end",
+          "09:00",
+          "--json"
+        ],
+        env
+      )
+    ).data;
+    expect(event.status).toBe("PLANNED");
+
+    const updatedEvent = JSON.parse(
+      runCli(["event", "update", "--id", event.id, "--location", "Clinic", "--json"], env)
+    ).data;
+    expect(updatedEvent.location).toBe("Clinic");
+    expect(JSON.parse(runCli(["event", "get", "--id", event.id, "--json"], env)).data.id).toBe(
+      event.id
+    );
+    expect(JSON.parse(runCli(["event", "complete", "--id", event.id, "--json"], env)).data.status).toBe(
+      "DONE"
+    );
+    expect(JSON.parse(runCli(["event", "reopen", "--id", event.id, "--json"], env)).data.status).toBe(
+      "PLANNED"
+    );
+    expect(JSON.parse(runCli(["event", "cancel", "--id", event.id, "--json"], env)).data.status).toBe(
+      "CANCELLED"
+    );
+
+    const todo = JSON.parse(
+      runCli(
+        [
+          "todo",
+          "create",
+          "--date",
+          "2026-07-14",
+          "--title",
+          "Buy batteries",
+          "--priority",
+          "HIGH",
+          "--json"
+        ],
+        env
+      )
+    ).data;
+    expect(todo.priority).toBe("HIGH");
+    expect(JSON.parse(runCli(["todo", "update", "--id", todo.id, "--priority", "LOW", "--json"], env)).data.priority).toBe(
+      "LOW"
+    );
+    expect(JSON.parse(runCli(["todo", "get", "--id", todo.id, "--json"], env)).data.id).toBe(
+      todo.id
+    );
+    expect(JSON.parse(runCli(["todo", "complete", "--id", todo.id, "--json"], env)).data.status).toBe(
+      "DONE"
+    );
+    expect(JSON.parse(runCli(["todo", "reopen", "--id", todo.id, "--json"], env)).data.status).toBe(
+      "OPEN"
+    );
+
+    const dailyGoal = JSON.parse(
+      runCli(
+        [
+          "goal",
+          "create",
+          "--scope",
+          "daily",
+          "--scope-key",
+          "2026-07-14",
+          "--title",
+          "Finish daily plan",
+          "--json"
+        ],
+        env
+      )
+    ).data;
+    expect(JSON.parse(runCli(["goal", "get", "--id", dailyGoal.id, "--json"], env)).data.id).toBe(
+      dailyGoal.id
+    );
+    expect(JSON.parse(runCli(["goal", "update", "--id", dailyGoal.id, "--description", "Agent editable", "--json"], env)).data.description).toBe(
+      "Agent editable"
+    );
+    expect(JSON.parse(runCli(["goal", "complete", "--id", dailyGoal.id, "--json"], env)).data.status).toBe(
+      "DONE"
+    );
+    expect(JSON.parse(runCli(["goal", "reopen", "--id", dailyGoal.id, "--json"], env)).data.status).toBe(
+      "OPEN"
+    );
+
+    const scopedGoalCases: Array<[string, string]> = [
+      ["weekly", "2026-W29"],
+      ["monthly", "2026-07"],
+      ["yearly", "2026"]
+    ];
+
+    for (const [scope, scopeKey] of scopedGoalCases) {
+      const goal = JSON.parse(
+        runCli(
+          [
+            "goal",
+            "create",
+            "--scope",
+            scope,
+            "--scope-key",
+            scopeKey,
+            "--title",
+            `${scope} target`,
+            "--json"
+          ],
+          env
+        )
+      ).data;
+      const goals = JSON.parse(
+        runCli(["goal", "list", "--scope", scope, "--scope-key", scopeKey, "--json"], env)
+      ).data;
+      expect(goals.some((item: { id: string }) => item.id === goal.id)).toBe(true);
+    }
+
+    const reflection = JSON.parse(
+      runCli(
+        [
+          "reflection",
+          "set",
+          "--scope",
+          "daily",
+          "--scope-key",
+          "2026-07-14",
+          "--content",
+          "Kept fixed-time work separate from flexible todos.",
+          "--json"
+        ],
+        env
+      )
+    ).data;
+    expect(reflection.content).toContain("fixed-time");
+    expect(
+      JSON.parse(
+        runCli(["reflection", "get", "--scope", "daily", "--scope-key", "2026-07-14", "--json"], env)
+      ).data.content
+    ).toContain("flexible todos");
+
+    expect(JSON.parse(runCli(["day", "get", "--date", "2026-07-14", "--json"], env)).data.events).toHaveLength(
+      1
+    );
+    expect(JSON.parse(runCli(["week", "get", "--scope-key", "2026-W29", "--json"], env)).data.todos).toHaveLength(
+      1
+    );
+    expect(JSON.parse(runCli(["month", "get", "--scope-key", "2026-07", "--json"], env)).data.goals.length).toBeGreaterThan(
+      0
+    );
+    expect(JSON.parse(runCli(["year", "get", "--scope-key", "2026", "--json"], env)).data.goals.length).toBeGreaterThan(
+      0
+    );
+
+    expect(JSON.parse(runCli(["todo", "delete", "--id", todo.id, "--json"], env)).data.deleted).toBe(
+      true
+    );
+    expect(
+      JSON.parse(runCli(["goal", "delete", "--id", dailyGoal.id, "--json"], env)).data.deleted
+    ).toBe(true);
+    expect(
+      JSON.parse(runCli(["event", "delete", "--id", event.id, "--json"], env)).data.deleted
+    ).toBe(true);
+  });
 });

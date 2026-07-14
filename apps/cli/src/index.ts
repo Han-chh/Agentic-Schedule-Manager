@@ -146,6 +146,42 @@ eventCommand
   });
 
 eventCommand
+  .command("complete")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateEvent(options.id, { status: "DONE" }), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+eventCommand
+  .command("reopen")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateEvent(options.id, { status: "PLANNED" }), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+eventCommand
+  .command("cancel")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateEvent(options.id, { status: "CANCELLED" }), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+eventCommand
   .command("delete")
   .requiredOption("--id <id>")
   .option("--json")
@@ -250,6 +286,18 @@ todoCommand
   });
 
 todoCommand
+  .command("reopen")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateTodo(options.id, { status: "OPEN" }), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+todoCommand
   .command("delete")
   .requiredOption("--id <id>")
   .option("--json")
@@ -303,6 +351,18 @@ goalCommand
   });
 
 goalCommand
+  .command("get")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.getGoal(options.id), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+goalCommand
   .command("update")
   .requiredOption("--id <id>")
   .option("--scope <scopeType>")
@@ -323,6 +383,30 @@ goalCommand
         }),
         options.json
       );
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+goalCommand
+  .command("complete")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateGoal(options.id, { status: "DONE" }), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+goalCommand
+  .command("reopen")
+  .requiredOption("--id <id>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.updateGoal(options.id, { status: "OPEN" }), options.json);
     } catch (error) {
       handleError(error, options.json);
     }
