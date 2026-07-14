@@ -11,3 +11,4 @@
 - Phase 4 direct-service CLI commands for core planning entities and aggregate reads.
 - Completed Phase 2-4 gaps with settings, categories, tags, export, reflection file input, and CLI/API integration tests.
 - Phase 5 import/export/backup workflow with dry-run, atomic import, continue-on-error, externalId idempotency, reusable fixture data, API endpoints, CLI commands, and tests.
+- Phase 6 responsive frontend design system with shared tokens, UI primitives, app navigation, and route skeletons.

@@ -117,3 +117,23 @@
   - Optional CLI `--api-url` mode remains deferred.
 - Next phase:
   - Build the frontend design system and page skeletons for Phase 6.
+
+## Phase 6
+
+- Completed:
+  - Rebuilt frontend visual tokens for colors, typography, spacing, radius, shadows, focus states, and reduced-motion handling.
+  - Added shared UI primitives: Button, Input, Textarea, Dialog, Drawer, Toast, Card, EmptyState, LoadingState, and ErrorState.
+  - Reworked the app shell with responsive top navigation and route-level layout rules.
+  - Replaced placeholder routes with Week, Day, Review, and Settings page skeletons.
+  - Established reusable layout classes for page headers, workspace grids, calendar shell, status lists, and surfaces.
+- Tests:
+  - Added component tests for Button, Input, EmptyState, and ToastProvider.
+  - Re-ran `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build`.
+- Key decisions:
+  - Kept Phase 6 focused on shared UI structure and route skeletons; live event/todo CRUD remains Phase 7.
+  - Used global design-system classes and shared components to prevent page-specific style drift.
+- Known limitations:
+  - Calendar data and forms are still mocked at the page level.
+  - Dialog and drawer are controlled primitives; focus trapping can be strengthened before production UI polish.
+- Next phase:
+  - Implement the interactive weekly calendar view and connect event/todo API flows.
