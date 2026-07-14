@@ -9,6 +9,9 @@ import { registerTodoRoutes } from "./routes/todos";
 import { registerGoalRoutes } from "./routes/goals";
 import { registerReflectionRoutes } from "./routes/reflections";
 import { registerAggregateRoutes } from "./routes/aggregates";
+import { registerSettingsRoutes } from "./routes/settings";
+import { registerExportRoutes } from "./routes/export";
+import { registerTaxonomyRoutes } from "./routes/taxonomy";
 import { getServerConfig } from "../../../packages/shared/src/config/env";
 
 export function createServer() {
@@ -40,6 +43,9 @@ export function createServer() {
   registerGoalRoutes(app);
   registerReflectionRoutes(app);
   registerAggregateRoutes(app);
+  registerSettingsRoutes(app);
+  registerExportRoutes(app);
+  registerTaxonomyRoutes(app);
 
   return app;
 }

@@ -54,3 +54,44 @@ export type ReflectionRecord = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type CategoryRecord = {
+  id: string;
+  name: string;
+  color: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TagRecord = {
+  id: string;
+  name: string;
+  color: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AppSettingRecord = {
+  id: string;
+  timezone: string;
+  weekStartsOn: number;
+  timeGridStartMinute: number;
+  timeGridEndMinute: number;
+  timeSlotIntervalMinute: number;
+  locale: string;
+  allowLanAccess: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ExportData = {
+  version: "1.0";
+  exportedAt: string;
+  events: ScheduleEventRecord[];
+  todos: TodoRecord[];
+  goals: GoalRecord[];
+  reflections: ReflectionRecord[];
+  categories: CategoryRecord[];
+  tags: TagRecord[];
+  settings: AppSettingRecord;
+};

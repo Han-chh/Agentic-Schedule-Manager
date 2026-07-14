@@ -3,11 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer } from "../../apps/server/src/app";
+import { resetPlannerServiceSingleton } from "../../apps/server/src/services";
 import { resetDatabaseSingleton } from "../../packages/database/src/schema";
 
 describe("event api", () => {
   const databasePath = path.join(os.tmpdir(), `schedule-api-${crypto.randomUUID()}.db`);
   process.env.DATABASE_URL = databasePath;
+  resetPlannerServiceSingleton();
   resetDatabaseSingleton();
   const app = createServer();
   let eventId = "";
@@ -18,6 +20,7 @@ describe("event api", () => {
 
   afterAll(async () => {
     await app.close();
+    resetPlannerServiceSingleton();
     resetDatabaseSingleton();
     if (fs.existsSync(databasePath)) {
       fs.rmSync(databasePath, { force: true });

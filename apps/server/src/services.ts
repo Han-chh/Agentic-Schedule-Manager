@@ -12,3 +12,7 @@ export function getPlannerService(): PlannerService {
   singletonService = new PlannerService(new PlannerRepository(getDatabase()));
   return singletonService;
 }
+
+export function resetPlannerServiceSingleton(): void {
+  singletonService = null;
+}

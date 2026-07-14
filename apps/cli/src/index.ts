@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from "node:fs";
 import { Command } from "commander";
 import { PlannerService } from "../../../packages/domain/src/services/planner-service";
 import { AppError } from "../../../packages/domain/src/errors";
@@ -345,14 +346,18 @@ reflectionCommand
   .requiredOption("--scope <scopeType>")
   .requiredOption("--scope-key <scopeKey>")
   .option("--content <content>")
+  .option("--content-file <path>")
   .option("--json")
   .action((options) => {
     try {
+      const fileContent = options.contentFile
+        ? fs.readFileSync(String(options.contentFile), "utf8")
+        : undefined;
       printResult(
         service.setReflection({
           scopeType: options.scope.toUpperCase(),
           scopeKey: options.scopeKey,
-          content: options.content ?? ""
+          content: fileContent ?? options.content ?? ""
         }),
         options.json
       );
@@ -383,6 +388,116 @@ reflectionCommand
     try {
       service.clearReflection(options.scope.toUpperCase(), options.scopeKey);
       printResult({ cleared: true }, options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+const settingsCommand = program.command("settings");
+
+settingsCommand
+  .command("get")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.getSettings(), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+settingsCommand
+  .command("update")
+  .option("--timezone <timezone>")
+  .option("--locale <locale>")
+  .option("--week-starts-on <day>")
+  .option("--time-grid-start <minute>")
+  .option("--time-grid-end <minute>")
+  .option("--time-slot-interval <minute>")
+  .option("--allow-lan <value>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(
+        service.updateSettings({
+          timezone: options.timezone,
+          locale: options.locale,
+          weekStartsOn:
+            options.weekStartsOn !== undefined ? Number(options.weekStartsOn) : undefined,
+          timeGridStartMinute:
+            options.timeGridStart !== undefined ? Number(options.timeGridStart) : undefined,
+          timeGridEndMinute:
+            options.timeGridEnd !== undefined ? Number(options.timeGridEnd) : undefined,
+          timeSlotIntervalMinute:
+            options.timeSlotInterval !== undefined ? Number(options.timeSlotInterval) : undefined,
+          allowLanAccess:
+            options.allowLan !== undefined ? String(options.allowLan) === "true" : undefined
+        }),
+        options.json
+      );
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+const categoryCommand = program.command("category");
+
+categoryCommand
+  .command("create")
+  .requiredOption("--name <name>")
+  .option("--color <color>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.upsertCategory(options), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+categoryCommand
+  .command("list")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.listCategories(), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+const tagCommand = program.command("tag");
+
+tagCommand
+  .command("create")
+  .requiredOption("--name <name>")
+  .option("--color <color>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.upsertTag(options), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+tagCommand
+  .command("list")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.listTags(), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+program
+  .command("export")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.exportData(), options.json);
     } catch (error) {
       handleError(error, options.json);
     }

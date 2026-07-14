@@ -105,6 +105,13 @@ Create/update payload:
 - `GET /api/settings`
 - `PATCH /api/settings`
 
+### Categories and Tags
+
+- `GET /api/categories`
+- `POST /api/categories`
+- `GET /api/tags`
+- `POST /api/tags`
+
 ## Pagination and Filtering
 
 - v1 event/todo lists support date filters instead of broad pagination-heavy listing.
@@ -121,6 +128,18 @@ Create/update payload:
 - `IDEMPOTENT_REPLAY`
 - `INTERNAL_ERROR`
 
-## OpenAPI
+## Phase 3 Implementation Status
 
-The server will expose generated OpenAPI JSON in development for local reference. Human-readable API examples remain in this document and README.
+Implemented in the current codebase:
+
+- health, events, todos, goals, reflections
+- day/week/month/year aggregates
+- settings
+- categories and tags
+- export
+
+Deferred to Phase 5:
+
+- import
+- backup
+- generated OpenAPI JSON

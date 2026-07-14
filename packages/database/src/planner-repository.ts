@@ -1,9 +1,13 @@
 import type Database from "better-sqlite3";
 import type { ScopeType } from "../../shared/src/date/scope";
 import type {
+  AppSettingRecord,
+  CategoryRecord,
+  ExportData,
   GoalRecord,
   ReflectionRecord,
   ScheduleEventRecord,
+  TagRecord,
   TodoRecord
 } from "../../shared/src/types";
 
@@ -53,6 +57,35 @@ type ReflectionRow = {
   scope_type: ScopeType;
   scope_key: string;
   content: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type CategoryRow = {
+  id: string;
+  name: string;
+  color: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type TagRow = {
+  id: string;
+  name: string;
+  color: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type SettingRow = {
+  id: string;
+  timezone: string;
+  week_starts_on: number;
+  time_grid_start_minute: number;
+  time_grid_end_minute: number;
+  time_slot_interval_minute: number;
+  locale: string;
+  allow_lan_access: number;
   created_at: string;
   updated_at: string;
 };
@@ -110,6 +143,41 @@ function mapReflection(row: ReflectionRow): ReflectionRecord {
     scopeType: row.scope_type,
     scopeKey: row.scope_key,
     content: row.content,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function mapCategory(row: CategoryRow): CategoryRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function mapTag(row: TagRow): TagRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function mapSetting(row: SettingRow): AppSettingRecord {
+  return {
+    id: row.id,
+    timezone: row.timezone,
+    weekStartsOn: row.week_starts_on,
+    timeGridStartMinute: row.time_grid_start_minute,
+    timeGridEndMinute: row.time_grid_end_minute,
+    timeSlotIntervalMinute: row.time_slot_interval_minute,
+    locale: row.locale,
+    allowLanAccess: row.allow_lan_access === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -385,5 +453,116 @@ export class PlannerRepository {
         .prepare(`DELETE FROM reflections WHERE scope_type = ? AND scope_key = ?`)
         .run(scopeType, scopeKey).changes > 0
     );
+  }
+
+  upsertCategory(record: CategoryRecord): CategoryRecord {
+    this.db
+      .prepare(
+        `INSERT INTO categories (id, name, color, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(name)
+         DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at`
+      )
+      .run(record.id, record.name, record.color, record.createdAt, record.updatedAt);
+    return this.getCategoryByName(record.name) ?? record;
+  }
+
+  getCategoryByName(name: string): CategoryRecord | null {
+    const row = this.db.prepare(`SELECT * FROM categories WHERE name = ?`).get(name) as
+      | CategoryRow
+      | undefined;
+    return row ? mapCategory(row) : null;
+  }
+
+  listCategories(): CategoryRecord[] {
+    const rows = this.db.prepare(`SELECT * FROM categories ORDER BY name ASC`).all() as CategoryRow[];
+    return rows.map(mapCategory);
+  }
+
+  upsertTag(record: TagRecord): TagRecord {
+    this.db
+      .prepare(
+        `INSERT INTO tags (id, name, color, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(name)
+         DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at`
+      )
+      .run(record.id, record.name, record.color, record.createdAt, record.updatedAt);
+    return this.getTagByName(record.name) ?? record;
+  }
+
+  getTagByName(name: string): TagRecord | null {
+    const row = this.db.prepare(`SELECT * FROM tags WHERE name = ?`).get(name) as TagRow | undefined;
+    return row ? mapTag(row) : null;
+  }
+
+  listTags(): TagRecord[] {
+    const rows = this.db.prepare(`SELECT * FROM tags ORDER BY name ASC`).all() as TagRow[];
+    return rows.map(mapTag);
+  }
+
+  getSettings(): AppSettingRecord | null {
+    const row = this.db.prepare(`SELECT * FROM app_settings WHERE id = 'default'`).get() as
+      | SettingRow
+      | undefined;
+    return row ? mapSetting(row) : null;
+  }
+
+  upsertSettings(record: AppSettingRecord): AppSettingRecord {
+    this.db
+      .prepare(
+        `INSERT INTO app_settings (
+          id, timezone, week_starts_on, time_grid_start_minute, time_grid_end_minute,
+          time_slot_interval_minute, locale, allow_lan_access, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id)
+        DO UPDATE SET
+          timezone = excluded.timezone,
+          week_starts_on = excluded.week_starts_on,
+          time_grid_start_minute = excluded.time_grid_start_minute,
+          time_grid_end_minute = excluded.time_grid_end_minute,
+          time_slot_interval_minute = excluded.time_slot_interval_minute,
+          locale = excluded.locale,
+          allow_lan_access = excluded.allow_lan_access,
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        record.id,
+        record.timezone,
+        record.weekStartsOn,
+        record.timeGridStartMinute,
+        record.timeGridEndMinute,
+        record.timeSlotIntervalMinute,
+        record.locale,
+        record.allowLanAccess ? 1 : 0,
+        record.createdAt,
+        record.updatedAt
+      );
+    return this.getSettings() ?? record;
+  }
+
+  exportAll(exportedAt: string): ExportData {
+    return {
+      version: "1.0",
+      exportedAt,
+      events: (this.db.prepare(`SELECT * FROM schedule_events ORDER BY date ASC, start_minute ASC`).all() as EventRow[]).map(mapEvent),
+      todos: (this.db.prepare(`SELECT * FROM todos ORDER BY date ASC, sort_order ASC`).all() as TodoRow[]).map(mapTodo),
+      goals: (this.db.prepare(`SELECT * FROM goals ORDER BY scope_type ASC, scope_key ASC, sort_order ASC`).all() as GoalRow[]).map(mapGoal),
+      reflections: (this.db.prepare(`SELECT * FROM reflections ORDER BY scope_type ASC, scope_key ASC`).all() as ReflectionRow[]).map(mapReflection),
+      categories: this.listCategories(),
+      tags: this.listTags(),
+      settings: this.getSettings() ?? this.upsertSettings({
+        id: "default",
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        weekStartsOn: 1,
+        timeGridStartMinute: 0,
+        timeGridEndMinute: 1440,
+        timeSlotIntervalMinute: 15,
+        locale: "en-US",
+        allowLanAccess: false,
+        createdAt: exportedAt,
+        updatedAt: exportedAt
+      })
+    };
   }
 }

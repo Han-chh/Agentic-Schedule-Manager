@@ -58,6 +58,26 @@ export const reflectionSchema = z.object({
   content: z.string().max(20000)
 });
 
+export const categorySchema = z.object({
+  name: z.string().min(1).max(80),
+  color: z.string().max(32).optional()
+});
+
+export const tagSchema = z.object({
+  name: z.string().min(1).max(80),
+  color: z.string().max(32).optional()
+});
+
+export const settingsUpdateSchema = z.object({
+  timezone: z.string().min(1).max(80).optional(),
+  weekStartsOn: z.number().int().min(0).max(6).optional(),
+  timeGridStartMinute: z.number().int().min(0).max(1439).optional(),
+  timeGridEndMinute: z.number().int().min(1).max(1440).optional(),
+  timeSlotIntervalMinute: z.number().int().min(5).max(120).optional(),
+  locale: z.string().min(2).max(20).optional(),
+  allowLanAccess: z.boolean().optional()
+});
+
 export function validateScope(scopeType: z.infer<typeof scopeTypeSchema>, scopeKey: string): string {
   return assertScopeKey(scopeType, scopeKey);
 }

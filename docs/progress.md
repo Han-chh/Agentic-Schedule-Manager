@@ -55,14 +55,16 @@
   - Added SQLite connection, repeatable SQL migration runner, and initial schema for events, todos, goals, reflections, categories, tags, import metadata, and settings.
   - Implemented shared planner repository with transaction-safe same-day event conflict checks.
   - Implemented planner service for event/todo/goal/reflection CRUD and day/week/month/year aggregate reads.
+  - Added category, tag, settings, and export-domain support.
 - Tests:
   - Added unit tests for time parsing, scope calculation, and overlap rules.
   - Added SQLite-backed integration tests for service CRUD, conflict rejection, reflection upsert, and day aggregation.
+  - Added settings/export and CLI integration coverage in follow-up Phase 2-4 completion work.
 - Key decisions:
   - Store event times as minute offsets and keep date keys as local strings.
   - Use `BEGIN IMMEDIATE` write transactions to protect overlap checks.
 - Known limitations:
-  - Import/export/backup entities are schema-ready but not yet fully exposed through services.
+  - ImportBatch entities are schema-ready but import processing is intentionally deferred to Phase 5.
 - Next phase:
   - Expose validated HTTP endpoints and align CLI output/exit-code behavior with domain errors.
 
@@ -71,17 +73,21 @@
 - Completed:
   - Added REST endpoints for health, events, todos, goals, reflections, and day/week/month/year aggregate reads.
   - Added unified success/error response envelopes with 400/404/409/500 handling.
+  - Added REST endpoints for settings, categories, tags, and export.
   - Expanded CLI to cover health, event CRUD, todo CRUD, goal CRUD, reflection set/get/clear, and aggregate reads.
+  - Expanded CLI with settings, category, tag, export, and reflection `--content-file`.
   - Verified CLI conflict failures return exit code `4` with stable JSON error payloads.
 - Tests:
   - Added API integration tests covering event creation, 409 conflict responses, update/read flow, and day aggregate retrieval.
+  - Added API integration tests for settings, taxonomy, and export.
+  - Added CLI integration tests for event creation, conflict exit code, reflection file input, and export.
   - Re-ran `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build`.
 - Key decisions:
   - Keep CLI on direct-service mode first for local agent reliability.
   - Reuse the same PlannerService in HTTP and CLI layers to avoid rule duplication.
 - Known limitations:
-  - CLI does not yet support import/export/backup.
-  - API import/export/settings endpoints are not implemented yet.
+  - CLI does not yet support import or backup.
+  - API import and backup endpoints are not implemented yet.
   - Frontend still only contains the Phase 1 shell, not the interactive calendar pages.
 - Next phase:
   - Implement import/export/backup, then replace placeholder frontend routes with interactive planning views.

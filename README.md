@@ -39,6 +39,17 @@ npm run typecheck
 npm run cli -- health --json
 ```
 
+## CLI Examples
+
+```bash
+npm run cli -- event create --date 2026-07-14 --title "Focus block" --start 09:00 --end 10:00 --json
+npm run cli -- todo create --date 2026-07-14 --title "Organize meeting notes" --priority HIGH --json
+npm run cli -- goal create --scope weekly --scope-key 2026-W29 --title "Finish the first release" --json
+npm run cli -- reflection set --scope daily --scope-key 2026-07-14 --content-file reflection.md --json
+npm run cli -- day get --date 2026-07-14 --json
+npm run cli -- export --json
+```
+
 ## Networking
 
 - Development binds to `127.0.0.1` by default.
@@ -47,4 +58,5 @@ npm run cli -- health --json
 ## Data
 
 - SQLite database path will default to `./data/schedule-manager.db`.
-- Backups and export flows will be added in later phases.
+- `/api/export` and `npm run cli -- export --json` return a versioned JSON snapshot of the local data.
+- Backup and import flows will be added in later phases.

@@ -57,8 +57,12 @@ schedule-cli week get
 schedule-cli month get
 schedule-cli year get
 
-schedule-cli import
 schedule-cli export
+schedule-cli settings get|update
+schedule-cli category create|list
+schedule-cli tag create|list
+
+schedule-cli import
 schedule-cli backup
 ```
 
@@ -84,3 +88,24 @@ schedule-cli event update --id evt_123 --start 10:00 --end 11:00 --json
 - parse first, then validate with shared schemas
 - consistent error codes across direct and API modes
 - human and JSON formatters built from one normalized result object
+
+## Phase 4 Implementation Status
+
+Implemented in the current codebase:
+
+- health
+- event create/list/get/update/delete
+- todo create/list/get/update/complete/delete
+- goal create/list/update/delete
+- reflection set/get/clear with `--content-file`
+- day/week/month/year get
+- settings get/update
+- category create/list
+- tag create/list
+- export
+
+Deferred to Phase 5:
+
+- import
+- backup
+- optional `--api-url` mode

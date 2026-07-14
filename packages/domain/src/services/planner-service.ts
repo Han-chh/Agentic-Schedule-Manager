@@ -11,20 +11,28 @@ import {
 } from "../../../shared/src/date/scope";
 import { ensureMinuteRange, parseTimeToMinutes } from "../../../shared/src/date/time";
 import type {
+  AppSettingRecord,
+  CategoryRecord,
+  ExportData,
   GoalRecord,
   ReflectionRecord,
   ScheduleEventRecord,
+  TagRecord,
   TodoRecord
 } from "../../../shared/src/types";
 import {
+  categorySchema,
   eventCreateSchema,
   eventUpdateSchema,
   goalCreateSchema,
   goalUpdateSchema,
   reflectionSchema,
+  settingsUpdateSchema,
+  tagSchema,
   todoCreateSchema,
   todoUpdateSchema
 } from "../../../shared/src/validation/planner";
+import { planningConfig } from "../../../shared/src/config/planning";
 import { PlannerRepository } from "../../../database/src/planner-repository";
 import { NotFoundError, ScheduleConflictError, ValidationAppError } from "../errors";
 import { createId } from "../id";
@@ -36,6 +44,9 @@ type TodoUpdateInput = z.input<typeof todoUpdateSchema>;
 type GoalCreateInput = z.input<typeof goalCreateSchema>;
 type GoalUpdateInput = z.input<typeof goalUpdateSchema>;
 type ReflectionInput = z.input<typeof reflectionSchema>;
+type CategoryInput = z.input<typeof categorySchema>;
+type TagInput = z.input<typeof tagSchema>;
+type SettingsUpdateInput = z.input<typeof settingsUpdateSchema>;
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -56,7 +67,7 @@ export class PlannerService {
   constructor(private readonly repository: PlannerRepository) {}
 
   createEvent(input: EventCreateInput): ScheduleEventRecord {
-  const parsed = parseSchema(eventCreateSchema, input);
+    const parsed = parseSchema(eventCreateSchema, input);
     assertDateKey(parsed.date);
     ensureMinuteRange(parsed.startMinute, parsed.endMinute);
 
@@ -366,5 +377,78 @@ export class PlannerService {
         completedTodoCount: todos.filter((todo) => todo.status === "DONE").length
       }
     };
+  }
+
+  upsertCategory(input: CategoryInput): CategoryRecord {
+    const parsed = parseSchema(categorySchema, input);
+    const timestamp = nowIso();
+    return this.repository.upsertCategory({
+      id: createId("cat"),
+      name: parsed.name,
+      color: parsed.color ?? null,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+  }
+
+  listCategories(): CategoryRecord[] {
+    return this.repository.listCategories();
+  }
+
+  upsertTag(input: TagInput): TagRecord {
+    const parsed = parseSchema(tagSchema, input);
+    const timestamp = nowIso();
+    return this.repository.upsertTag({
+      id: createId("tag"),
+      name: parsed.name,
+      color: parsed.color ?? null,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+  }
+
+  listTags(): TagRecord[] {
+    return this.repository.listTags();
+  }
+
+  getSettings(): AppSettingRecord {
+    const existing = this.repository.getSettings();
+    if (existing) {
+      return existing;
+    }
+
+    const timestamp = nowIso();
+    return this.repository.upsertSettings({
+      id: "default",
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      weekStartsOn: planningConfig.weekStartsOn,
+      timeGridStartMinute: planningConfig.timeGridStartMinute,
+      timeGridEndMinute: planningConfig.timeGridEndMinute,
+      timeSlotIntervalMinute: planningConfig.timeSlotIntervalMinute,
+      locale: "en-US",
+      allowLanAccess: false,
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+  }
+
+  updateSettings(input: SettingsUpdateInput): AppSettingRecord {
+    const parsed = parseSchema(settingsUpdateSchema, input);
+    const existing = this.getSettings();
+    const next: AppSettingRecord = {
+      ...existing,
+      ...parsed,
+      updatedAt: nowIso()
+    };
+
+    if (next.timeGridStartMinute >= next.timeGridEndMinute) {
+      throw new ValidationAppError("Time grid start must be earlier than time grid end.");
+    }
+
+    return this.repository.upsertSettings(next);
+  }
+
+  exportData(): ExportData {
+    return this.repository.exportAll(nowIso());
   }
 }

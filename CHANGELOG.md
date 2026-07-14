@@ -9,3 +9,4 @@
 - Phase 2 domain and persistence foundation with SQLite migrations, planner repository, conflict-safe event writes, and aggregate services.
 - Phase 3 API CRUD and aggregate endpoints with unified error envelopes.
 - Phase 4 direct-service CLI commands for core planning entities and aggregate reads.
+- Completed Phase 2-4 gaps with settings, categories, tags, export, reflection file input, and CLI/API integration tests.
