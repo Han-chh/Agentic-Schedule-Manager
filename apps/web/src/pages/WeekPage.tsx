@@ -486,7 +486,7 @@ export function WeekPage() {
                       const top =
                         (visibleStartMinute - gridStartMinute) * minuteHeight;
                       const height = Math.max(
-                        58,
+                        66,
                         (visibleEndMinute - visibleStartMinute) * minuteHeight
                       );
                       return (
