@@ -64,11 +64,6 @@ type TodoFormState = {
   status: TodoRecord["status"];
 };
 
-type TodoDraftState = {
-  title: string;
-  priority: TodoRecord["priority"];
-};
-
 const emptyForm = (date: string): EventFormState => ({
   title: "",
   date,
@@ -85,11 +80,6 @@ const emptyTodoForm = (date: string): TodoFormState => ({
   priority: "MEDIUM",
   status: "OPEN"
 });
-
-const emptyTodoDraft: TodoDraftState = {
-  title: "",
-  priority: "MEDIUM"
-};
 
 function getWeekKey(date: Date): string {
   return `${getISOWeekYear(date)}-W${String(getISOWeek(date)).padStart(2, "0")}`;
@@ -158,9 +148,6 @@ export function WeekPage() {
   const [todoTitle, setTodoTitle] = useState("");
   const [todoPriority, setTodoPriority] =
     useState<TodoRecord["priority"]>("MEDIUM");
-  const [todoDrafts, setTodoDrafts] = useState<
-    Record<string, TodoDraftState>
-  >({});
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
@@ -264,13 +251,9 @@ export function WeekPage() {
 
   const createTodo = useMutation({
     mutationFn: api.createTodo,
-    onSuccess: (_todo, input) => {
+    onSuccess: () => {
       setTodoTitle("");
       setTodoPriority("MEDIUM");
-      setTodoDrafts((current) => ({
-        ...current,
-        [input.date]: emptyTodoDraft
-      }));
       void invalidateWeek();
       void invalidateToday();
     }
@@ -351,32 +334,6 @@ export function WeekPage() {
     createTodo.mutate({ title, date: todayKey, priority: todoPriority });
   };
 
-  const handleDayTodoSubmit = (
-    date: string,
-    event: FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
-    const draft = todoDrafts[date] ?? emptyTodoDraft;
-    const title = draft.title.trim();
-    if (!title) {
-      return;
-    }
-    createTodo.mutate({ title, date, priority: draft.priority });
-  };
-
-  const updateTodoDraft = (
-    date: string,
-    input: Partial<TodoDraftState>
-  ) => {
-    setTodoDrafts((current) => ({
-      ...current,
-      [date]: {
-        ...(current[date] ?? emptyTodoDraft),
-        ...input
-      }
-    }));
-  };
-
   const handleTodoEditSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingTodo) {
@@ -403,11 +360,6 @@ export function WeekPage() {
       ...(eventsByDate.get(event.date) ?? []),
       event
     ]);
-  }
-
-  const todosByDate = new Map<string, TodoRecord[]>();
-  for (const todo of weekQuery.data?.todos ?? []) {
-    todosByDate.set(todo.date, [...(todosByDate.get(todo.date) ?? []), todo]);
   }
 
   const toggleEvent = (event: ScheduleEventRecord) => {
@@ -605,162 +557,6 @@ export function WeekPage() {
                     })}
                   </div>
                 ))}
-              </div>
-              <div className="calendar-todo-grid">
-                <div className="calendar-todo-time">{t("day.todos")}</div>
-                {days.map((day) => {
-                  const dayTodos = todosByDate.get(day.key) ?? [];
-                  const openDayTodos = dayTodos.filter(
-                    (todo) => todo.status !== "DONE"
-                  );
-                  const doneDayTodos = dayTodos.filter(
-                    (todo) => todo.status === "DONE"
-                  );
-                  const draft = todoDrafts[day.key] ?? emptyTodoDraft;
-
-                  return (
-                    <div className="calendar-todo-column" key={day.key}>
-                      <form
-                        className="week-day-todo-form"
-                        autoComplete="off"
-                        onSubmit={(event) =>
-                          handleDayTodoSubmit(day.key, event)
-                        }
-                      >
-                        <Input
-                          label={t("week.todoTitle")}
-                          value={draft.title}
-                          onChange={(event) =>
-                            updateTodoDraft(day.key, {
-                              title: event.target.value
-                            })
-                          }
-                        />
-                        <label className="input-field compact-field">
-                          <span className="input-label">
-                            {t("week.todoPriority")}
-                          </span>
-                          <select
-                            autoComplete="off"
-                            className="input-control"
-                            value={draft.priority}
-                            onChange={(event) =>
-                              updateTodoDraft(day.key, {
-                                priority: event.target
-                                  .value as TodoRecord["priority"]
-                              })
-                            }
-                          >
-                            <option value="LOW">{t("week.priorityLow")}</option>
-                            <option value="MEDIUM">
-                              {t("week.priorityMedium")}
-                            </option>
-                            <option value="HIGH">
-                              {t("week.priorityHigh")}
-                            </option>
-                          </select>
-                        </label>
-                        <Button
-                          type="submit"
-                          size="sm"
-                          icon={<Plus size={14} />}
-                          disabled={createTodo.isPending}
-                        >
-                          {t("common.add")}
-                        </Button>
-                      </form>
-                      {dayTodos.length > 0 ? (
-                        <ul className="status-list todo-list week-day-todo-list">
-                          {openDayTodos.map((todo) => (
-                            <li
-                              className="status-row todo-row week-day-todo-row"
-                              key={todo.id}
-                            >
-                              <button
-                                type="button"
-                                className="complete-toggle"
-                                aria-label={t("week.toggleTodo")}
-                                onClick={() =>
-                                  toggleTodo.mutate({
-                                    id: todo.id,
-                                    status: "DONE"
-                                  })
-                                }
-                              >
-                                <Circle size={16} />
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action"
-                                onClick={() => openTodoDialog(todo)}
-                              >
-                                {todo.title}
-                              </button>
-                              <span className={priorityClass(todo.priority)}>
-                                {formatPriority(todo.priority)}
-                              </span>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={<Trash2 size={13} />}
-                                aria-label={t("common.delete")}
-                                onClick={() => deleteTodo.mutate(todo.id)}
-                              />
-                            </li>
-                          ))}
-                          {doneDayTodos.length > 0 ? (
-                            <li className="todo-completed-divider week-day-todo-divider">
-                              <span>{t("common.done")}</span>
-                            </li>
-                          ) : null}
-                          {doneDayTodos.map((todo) => (
-                            <li
-                              className="status-row todo-row week-day-todo-row"
-                              key={todo.id}
-                            >
-                              <button
-                                type="button"
-                                className="complete-toggle"
-                                aria-label={t("week.toggleTodo")}
-                                onClick={() =>
-                                  toggleTodo.mutate({
-                                    id: todo.id,
-                                    status: "OPEN"
-                                  })
-                                }
-                              >
-                                <CircleCheck size={16} />
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action is-complete"
-                                onClick={() => openTodoDialog(todo)}
-                              >
-                                {todo.title}
-                              </button>
-                              <span
-                                className={`${priorityClass(todo.priority)} is-complete`}
-                              >
-                                {formatPriority(todo.priority)}
-                              </span>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={<Trash2 size={13} />}
-                                aria-label={t("common.delete")}
-                                onClick={() => deleteTodo.mutate(todo.id)}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="calendar-todo-empty">
-                          {t("week.noTodos")}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
               </div>
             </div>
           </section>

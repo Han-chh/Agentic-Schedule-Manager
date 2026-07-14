@@ -163,3 +163,25 @@
   - This verification did not replace the existing process already bound to port `3001`.
 - Next phase:
   - Reuse the same locale packs when connecting live calendar CRUD, conflict messages, and form validation.
+
+## Phase 7-9 Frontend Build
+
+- Completed:
+  - Added a frontend API helper for aggregate plans, event CRUD, todo updates, goal CRUD, and scoped reflections.
+  - Replaced the static weekly calendar with live weekly aggregate data, week navigation, event create/edit/delete, conflict error feedback, and a weekly todo strip.
+  - Connected the daily workspace to the day aggregate endpoint with event/todo/goal display, daily todo and goal creation, completion toggles, summary metrics, and reflection autosave.
+  - Connected weekly/monthly/yearly review pages to aggregate endpoints with goals, scoped reflection persistence, completion stats, date-range signals, and cross-year ISO week keys handled by the existing shared scope utilities.
+  - Expanded English and Chinese locale copy for the new Phase 7-9 flows and added responsive styles for inline forms, metric tiles, completion states, and calendar event stacks.
+- Tests:
+  - Re-ran `npm run lint`.
+  - Re-ran `npm run typecheck`.
+  - Re-ran `npm run test`.
+  - Re-ran `npm run build`.
+- Key decisions:
+  - Used existing aggregate API endpoints (`/api/week`, `/api/day`, `/api/month`, `/api/year`) instead of adding new range-specific frontend endpoints.
+  - Kept drag/resize out of the first live calendar pass; click-to-edit CRUD is now stable and conflict-aware, matching the planned sequencing.
+- Known limitations:
+  - Weekly event placement is grouped by day inside the current grid rather than using pixel-accurate vertical positioning.
+  - Review goal editing covers create, complete/reopen, and delete; inline title editing can be added later if needed.
+- Next phase:
+  - Expand browser E2E coverage, accessibility checks, and calendar interaction polish in Phase 10.

@@ -324,13 +324,6 @@ textarea:disabled {
   height: var(--calendar-body-height);
 }
 
-.calendar-todo-grid {
-  display: grid;
-  grid-template-columns: 72px repeat(7, minmax(160px, 1fr));
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
 .calendar-head {
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-raised);
@@ -359,14 +352,6 @@ textarea:disabled {
   padding: var(--space-3);
   color: var(--color-subtle);
   font-size: var(--text-xs);
-}
-
-.calendar-todo-time {
-  padding: var(--space-3);
-  color: var(--color-subtle);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  text-transform: uppercase;
 }
 
 .day-head {
@@ -409,56 +394,6 @@ textarea:disabled {
   height: var(--calendar-body-height);
   min-height: 0;
   padding: var(--space-2);
-}
-
-.calendar-todo-column {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-  min-width: 0;
-  padding: var(--space-2);
-  border-left: 1px solid var(--color-border);
-}
-
-.week-day-todo-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-.week-day-todo-form .button {
-  justify-self: start;
-}
-
-.week-day-todo-list {
-  gap: var(--space-1);
-}
-
-.week-day-todo-row {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: var(--space-1);
-  min-height: 34px;
-  font-size: var(--text-xs);
-}
-
-.week-day-todo-row .complete-toggle {
-  width: 22px;
-  height: 22px;
-}
-
-.week-day-todo-row .button {
-  min-height: 24px;
-  padding-inline: var(--space-1);
-}
-
-.week-day-todo-divider {
-  margin-block: var(--space-1);
-}
-
-.calendar-todo-empty {
-  margin: 0;
-  color: var(--color-subtle);
-  font-size: var(--text-xs);
 }
 
 .timeline-card {

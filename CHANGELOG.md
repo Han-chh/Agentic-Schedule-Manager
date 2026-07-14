@@ -13,3 +13,4 @@
 - Phase 5 import/export/backup workflow with dry-run, atomic import, continue-on-error, externalId idempotency, reusable fixture data, API endpoints, CLI commands, and tests.
 - Phase 6 responsive frontend design system with shared tokens, UI primitives, app navigation, and route skeletons.
 - Frontend English/Chinese locale packs with a persisted in-app language switcher and localized route skeleton copy.
+- Phase 7-9 frontend flows for weekly event CRUD, todo completion, daily reflection autosave, daily goals, review goals, scoped reflections, and aggregate stats.
