@@ -22,7 +22,7 @@ import {
 import { type CSSProperties, type FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatMinutesToTime } from "@schedule/shared/date/time";
-import type { ScheduleEventRecord } from "@schedule/shared/types";
+import type { ScheduleEventRecord, TodoRecord } from "@schedule/shared/types";
 import {
   Button,
   Dialog,
@@ -34,7 +34,7 @@ import {
   useToast
 } from "../components/ui";
 import { useI18n } from "../i18n";
-import { api, type EventPayload } from "../lib/api";
+import { api, type EventPayload, type TodoPayload } from "../lib/api";
 
 const gridStartMinute = 7 * 60;
 const gridEndMinute = 19 * 60;
@@ -57,6 +57,14 @@ type EventFormState = {
   location: string;
 };
 
+type TodoFormState = {
+  title: string;
+  date: string;
+  description: string;
+  priority: TodoRecord["priority"];
+  status: TodoRecord["status"];
+};
+
 const emptyForm = (date: string): EventFormState => ({
   title: "",
   date,
@@ -64,6 +72,14 @@ const emptyForm = (date: string): EventFormState => ({
   end: "10:00",
   description: "",
   location: ""
+});
+
+const emptyTodoForm = (date: string): TodoFormState => ({
+  title: "",
+  date,
+  description: "",
+  priority: "MEDIUM",
+  status: "OPEN"
 });
 
 function getWeekKey(date: Date): string {
@@ -92,14 +108,39 @@ function eventPayload(form: EventFormState): EventPayload {
   };
 }
 
+function todoToForm(todo: TodoRecord): TodoFormState {
+  return {
+    title: todo.title,
+    date: todo.date,
+    description: todo.description ?? "",
+    priority: todo.priority,
+    status: todo.status
+  };
+}
+
+function todoPayload(form: TodoFormState): TodoPayload {
+  return {
+    title: form.title.trim(),
+    date: form.date,
+    description: form.description.trim() || undefined,
+    priority: form.priority,
+    status: form.status
+  };
+}
+
 export function WeekPage() {
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ScheduleEventRecord | null>(
     null
   );
+  const [todoDialogOpen, setTodoDialogOpen] = useState(false);
+  const [editingTodo, setEditingTodo] = useState<TodoRecord | null>(null);
   const [form, setForm] = useState(() =>
     emptyForm(format(new Date(), "yyyy-MM-dd"))
+  );
+  const [todoForm, setTodoForm] = useState(() =>
+    emptyTodoForm(format(new Date(), "yyyy-MM-dd"))
   );
   const [todoTitle, setTodoTitle] = useState("");
   const todayKey = format(new Date(), "yyyy-MM-dd");
@@ -213,11 +254,40 @@ export function WeekPage() {
   });
 
   const updateTodo = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<TodoPayload> }) =>
+      api.updateTodo(id, input),
+    onSuccess: () => {
+      void invalidateWeek();
+      void invalidateToday();
+      setTodoDialogOpen(false);
+      setEditingTodo(null);
+      showToast({ type: "success", title: t("week.todoSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.todoSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const toggleTodo = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
       api.updateTodo(id, { status }),
     onSuccess: () => {
       void invalidateWeek();
       void invalidateToday();
+    }
+  });
+
+  const deleteTodo = useMutation({
+    mutationFn: api.deleteTodo,
+    onSuccess: () => {
+      void invalidateWeek();
+      void invalidateToday();
+      setTodoDialogOpen(false);
+      setEditingTodo(null);
+      showToast({ type: "success", title: t("week.todoDeleted") });
     }
   });
 
@@ -231,6 +301,12 @@ export function WeekPage() {
     setEditingEvent(event);
     setForm(eventToForm(event));
     setDialogOpen(true);
+  };
+
+  const openTodoDialog = (todo: TodoRecord) => {
+    setEditingTodo(todo);
+    setTodoForm(todoToForm(todo));
+    setTodoDialogOpen(true);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -250,6 +326,14 @@ export function WeekPage() {
       return;
     }
     createTodo.mutate({ title, date: todayKey, priority: "MEDIUM" });
+  };
+
+  const handleTodoEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTodo) {
+      return;
+    }
+    updateTodo.mutate({ id: editingTodo.id, input: todoPayload(todoForm) });
   };
 
   const eventsByDate = new Map<string, ScheduleEventRecord[]>();
@@ -367,7 +451,7 @@ export function WeekPage() {
                         Math.max(0, event.startMinute - gridStartMinute) *
                         minuteHeight;
                       const height = Math.max(
-                        44,
+                        58,
                         (event.endMinute - event.startMinute) * minuteHeight
                       );
                       return (
@@ -388,7 +472,7 @@ export function WeekPage() {
                             >
                               {event.title}
                             </strong>
-                            <span className="muted">
+                            <span className="timeline-card__time">
                               {formatMinutesToTime(event.startMinute)}-
                               {formatMinutesToTime(event.endMinute)}
                             </span>
@@ -488,15 +572,19 @@ export function WeekPage() {
                     }
                     aria-label={t("week.toggleTodo")}
                     onClick={() =>
-                      updateTodo.mutate({
+                      toggleTodo.mutate({
                         id: todo.id,
                         status: todo.status === "DONE" ? "OPEN" : "DONE"
                       })
                     }
                   />
-                  <span className={todo.status === "DONE" ? "is-complete" : ""}>
+                  <button
+                    type="button"
+                    className={`text-action ${todo.status === "DONE" ? "is-complete" : ""}`}
+                    onClick={() => openTodoDialog(todo)}
+                  >
                     {todo.title}
-                  </span>
+                  </button>
                   <span className="muted">
                     {formatDate(parseISO(todo.date), {
                       month: "short",
@@ -509,6 +597,112 @@ export function WeekPage() {
           </aside>
         </div>
       ) : null}
+
+      <Dialog
+        open={todoDialogOpen}
+        title={t("week.editTodoTitle")}
+        description={t("week.todoDetailsDescription")}
+        closeLabel={t("common.close")}
+        onClose={() => setTodoDialogOpen(false)}
+        footer={
+          <>
+            {editingTodo ? (
+              <Button
+                type="button"
+                variant="danger"
+                icon={<Trash2 size={16} />}
+                onClick={() => deleteTodo.mutate(editingTodo.id)}
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={() => setTodoDialogOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="todo-form" icon={<Pencil size={16} />}>
+              {t("common.save")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="todo-form"
+          className="page-stack"
+          onSubmit={handleTodoEditSubmit}
+        >
+          <Input
+            label={t("common.title")}
+            value={todoForm.title}
+            required
+            onChange={(event) =>
+              setTodoForm((current) => ({
+                ...current,
+                title: event.target.value
+              }))
+            }
+          />
+          <div className="two-column-grid">
+            <Input
+              label={t("common.date")}
+              type="date"
+              value={todoForm.date}
+              required
+              onChange={(event) =>
+                setTodoForm((current) => ({
+                  ...current,
+                  date: event.target.value
+                }))
+              }
+            />
+            <label className="input-field">
+              <span className="input-label">{t("week.todoPriority")}</span>
+              <select
+                className="input-control"
+                value={todoForm.priority}
+                onChange={(event) =>
+                  setTodoForm((current) => ({
+                    ...current,
+                    priority: event.target.value as TodoRecord["priority"]
+                  }))
+                }
+              >
+                <option value="LOW">{t("week.priorityLow")}</option>
+                <option value="MEDIUM">{t("week.priorityMedium")}</option>
+                <option value="HIGH">{t("week.priorityHigh")}</option>
+              </select>
+            </label>
+            <label className="input-field">
+              <span className="input-label">{t("week.todoStatus")}</span>
+              <select
+                className="input-control"
+                value={todoForm.status}
+                onChange={(event) =>
+                  setTodoForm((current) => ({
+                    ...current,
+                    status: event.target.value as TodoRecord["status"]
+                  }))
+                }
+              >
+                <option value="OPEN">{t("common.open")}</option>
+                <option value="DONE">{t("common.done")}</option>
+              </select>
+            </label>
+          </div>
+          <Textarea
+            label={t("week.todoDescription")}
+            value={todoForm.description}
+            onChange={(event) =>
+              setTodoForm((current) => ({
+                ...current,
+                description: event.target.value
+              }))
+            }
+          />
+        </form>
+      </Dialog>
 
       <Dialog
         open={dialogOpen}

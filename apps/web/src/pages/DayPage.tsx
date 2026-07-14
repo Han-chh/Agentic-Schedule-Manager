@@ -7,16 +7,19 @@ import {
   Clock,
   ListChecks,
   NotebookText,
+  Pencil,
   Plus,
-  Target
+  Target,
+  Trash2
 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatMinutesToTime } from "@schedule/shared/date/time";
-import type { ScheduleEventRecord } from "@schedule/shared/types";
+import type { ScheduleEventRecord, TodoRecord } from "@schedule/shared/types";
 import {
   Button,
   Card,
+  Dialog,
   EmptyState,
   ErrorState,
   Input,
@@ -25,13 +28,52 @@ import {
   useToast
 } from "../components/ui";
 import { useI18n } from "../i18n";
-import { api } from "../lib/api";
+import { api, type TodoPayload } from "../lib/api";
+
+type TodoFormState = {
+  title: string;
+  date: string;
+  description: string;
+  priority: TodoRecord["priority"];
+  status: TodoRecord["status"];
+};
+
+const emptyTodoForm = (date: string): TodoFormState => ({
+  title: "",
+  date,
+  description: "",
+  priority: "MEDIUM",
+  status: "OPEN"
+});
+
+function todoToForm(todo: TodoRecord): TodoFormState {
+  return {
+    title: todo.title,
+    date: todo.date,
+    description: todo.description ?? "",
+    priority: todo.priority,
+    status: todo.status
+  };
+}
+
+function todoPayload(form: TodoFormState): TodoPayload {
+  return {
+    title: form.title.trim(),
+    date: form.date,
+    description: form.description.trim() || undefined,
+    priority: form.priority,
+    status: form.status
+  };
+}
 
 export function DayPage() {
   const { date = format(new Date(), "yyyy-MM-dd") } = useParams();
   const [reflection, setReflection] = useState("");
   const [reflectionLoaded, setReflectionLoaded] = useState(false);
   const [todoTitle, setTodoTitle] = useState("");
+  const [todoDialogOpen, setTodoDialogOpen] = useState(false);
+  const [editingTodo, setEditingTodo] = useState<TodoRecord | null>(null);
+  const [todoForm, setTodoForm] = useState(() => emptyTodoForm(date));
   const [goalTitle, setGoalTitle] = useState("");
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
@@ -91,9 +133,36 @@ export function DayPage() {
   });
 
   const updateTodo = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<TodoPayload> }) =>
+      api.updateTodo(id, input),
+    onSuccess: () => {
+      void invalidateDay();
+      setTodoDialogOpen(false);
+      setEditingTodo(null);
+      showToast({ type: "success", title: t("week.todoSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.todoSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const toggleTodo = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
       api.updateTodo(id, { status }),
     onSuccess: () => void invalidateDay()
+  });
+
+  const deleteTodo = useMutation({
+    mutationFn: api.deleteTodo,
+    onSuccess: () => {
+      void invalidateDay();
+      setTodoDialogOpen(false);
+      setEditingTodo(null);
+      showToast({ type: "success", title: t("week.todoDeleted") });
+    }
   });
 
   const updateEvent = useMutation({
@@ -141,6 +210,20 @@ export function DayPage() {
     if (title) {
       createTodo.mutate({ title, date, priority: "MEDIUM" });
     }
+  };
+
+  const openTodoDialog = (todo: TodoRecord) => {
+    setEditingTodo(todo);
+    setTodoForm(todoToForm(todo));
+    setTodoDialogOpen(true);
+  };
+
+  const handleTodoEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTodo) {
+      return;
+    }
+    updateTodo.mutate({ id: editingTodo.id, input: todoPayload(todoForm) });
   };
 
   const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -267,18 +350,24 @@ export function DayPage() {
                         }
                         aria-label={t("week.toggleTodo")}
                         onClick={() =>
-                          updateTodo.mutate({
+                          toggleTodo.mutate({
                             id: todo.id,
                             status: todo.status === "DONE" ? "OPEN" : "DONE"
                           })
                         }
                       />
+                      <button
+                        type="button"
+                        onClick={() => openTodoDialog(todo)}
+                        className={`text-action ${todo.status === "DONE" ? "is-complete" : ""}`}
+                      >
+                        {todo.title}
+                      </button>
                       <span
                         className={todo.status === "DONE" ? "is-complete" : ""}
                       >
-                        {todo.title}
+                        {todo.priority}
                       </span>
-                      <span className="muted">{todo.priority}</span>
                     </li>
                   ))}
                 </ul>
@@ -356,6 +445,116 @@ export function DayPage() {
           </aside>
         </div>
       ) : null}
+
+      <Dialog
+        open={todoDialogOpen}
+        title={t("week.editTodoTitle")}
+        description={t("week.todoDetailsDescription")}
+        closeLabel={t("common.close")}
+        onClose={() => setTodoDialogOpen(false)}
+        footer={
+          <>
+            {editingTodo ? (
+              <Button
+                type="button"
+                variant="danger"
+                icon={<Trash2 size={16} />}
+                onClick={() => deleteTodo.mutate(editingTodo.id)}
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={() => setTodoDialogOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="day-todo-form"
+              icon={<Pencil size={16} />}
+            >
+              {t("common.save")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="day-todo-form"
+          className="page-stack"
+          onSubmit={handleTodoEditSubmit}
+        >
+          <Input
+            label={t("common.title")}
+            value={todoForm.title}
+            required
+            onChange={(event) =>
+              setTodoForm((current) => ({
+                ...current,
+                title: event.target.value
+              }))
+            }
+          />
+          <div className="two-column-grid">
+            <Input
+              label={t("common.date")}
+              type="date"
+              value={todoForm.date}
+              required
+              onChange={(event) =>
+                setTodoForm((current) => ({
+                  ...current,
+                  date: event.target.value
+                }))
+              }
+            />
+            <label className="input-field">
+              <span className="input-label">{t("week.todoPriority")}</span>
+              <select
+                className="input-control"
+                value={todoForm.priority}
+                onChange={(event) =>
+                  setTodoForm((current) => ({
+                    ...current,
+                    priority: event.target.value as TodoRecord["priority"]
+                  }))
+                }
+              >
+                <option value="LOW">{t("week.priorityLow")}</option>
+                <option value="MEDIUM">{t("week.priorityMedium")}</option>
+                <option value="HIGH">{t("week.priorityHigh")}</option>
+              </select>
+            </label>
+            <label className="input-field">
+              <span className="input-label">{t("week.todoStatus")}</span>
+              <select
+                className="input-control"
+                value={todoForm.status}
+                onChange={(event) =>
+                  setTodoForm((current) => ({
+                    ...current,
+                    status: event.target.value as TodoRecord["status"]
+                  }))
+                }
+              >
+                <option value="OPEN">{t("common.open")}</option>
+                <option value="DONE">{t("common.done")}</option>
+              </select>
+            </label>
+          </div>
+          <Textarea
+            label={t("week.todoDescription")}
+            value={todoForm.description}
+            onChange={(event) =>
+              setTodoForm((current) => ({
+                ...current,
+                description: event.target.value
+              }))
+            }
+          />
+        </form>
+      </Dialog>
     </div>
   );
 }
