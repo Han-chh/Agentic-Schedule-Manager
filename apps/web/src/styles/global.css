@@ -616,6 +616,100 @@ button.status-dot {
   color: var(--color-danger);
 }
 
+.month-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(132px, 1fr));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  overflow: hidden;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.month-weekday {
+  min-height: 40px;
+  padding: var(--space-3);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.month-weekday:first-child,
+.month-day-cell:nth-child(7n + 8) {
+  border-left: 0;
+}
+
+.month-day-cell {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 132px;
+  padding: var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.month-day-cell:hover {
+  background: var(--color-surface-soft);
+}
+
+.month-day-cell--outside {
+  background: var(--color-surface-raised);
+  color: var(--color-subtle);
+}
+
+.month-day-number {
+  font-weight: 800;
+}
+
+.month-day-items {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.month-event-chip,
+.month-todo-chip {
+  overflow: hidden;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-2);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month-event-chip {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.month-todo-chip {
+  background: var(--color-coral-soft);
+  color: var(--color-coral);
+}
+
+.month-day-dialog {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.month-dialog-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.month-dialog-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
 .is-complete {
   color: var(--color-muted);
   text-decoration: line-through;
