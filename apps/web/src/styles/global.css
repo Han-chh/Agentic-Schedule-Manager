@@ -433,7 +433,10 @@ textarea:disabled {
   min-width: 0;
 }
 
-.timeline-card__main strong,
+.timeline-card__main strong {
+  overflow-wrap: anywhere;
+}
+
 .timeline-card__time {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -689,6 +692,8 @@ button.status-dot {
 .month-event-chip {
   background: var(--color-primary-soft);
   color: var(--color-primary-strong);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .month-todo-chip {
