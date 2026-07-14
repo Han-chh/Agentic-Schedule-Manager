@@ -739,6 +739,61 @@ export function WeekPage() {
                 ))}
               </div>
             </div>
+
+            <section className="surface-band week-comparison-section">
+              <div className="section-heading">
+                <h3>{t("week.dailyComparison")}</h3>
+                <Target size={18} />
+              </div>
+              <div
+                className="comparison-table week-comparison-table"
+                role="table"
+                aria-label={t("week.dailyComparison")}
+              >
+                <div className="comparison-row comparison-row--head" role="row">
+                  <span role="columnheader">{t("common.date")}</span>
+                  <span role="columnheader">{t("review.events")}</span>
+                  <span role="columnheader">{t("day.todos")}</span>
+                  <span role="columnheader">{t("review.goals")}</span>
+                </div>
+                {days.map((day) => {
+                  const events = eventsByDate.get(day.key) ?? [];
+                  const todos = todosByDate.get(day.key) ?? [];
+                  const dayGoals = dayPlansByDate.get(day.key)?.goals ?? [];
+                  return (
+                    <Link
+                      className="comparison-row"
+                      role="row"
+                      to={`/day/${day.key}`}
+                      key={day.key}
+                    >
+                      <strong role="cell">{day.date}</strong>
+                      <span role="cell">
+                        {completionRatio(
+                          events.filter((event) => event.status === "DONE")
+                            .length,
+                          events.length
+                        )}
+                      </span>
+                      <span role="cell">
+                        {completionRatio(
+                          todos.filter((todo) => todo.status === "DONE")
+                            .length,
+                          todos.length
+                        )}
+                      </span>
+                      <span role="cell">
+                        {completionRatio(
+                          dayGoals.filter((goal) => goal.status === "DONE")
+                            .length,
+                          dayGoals.length
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
           </section>
 
           <aside className="surface-band">
@@ -952,58 +1007,6 @@ export function WeekPage() {
                 </li>
               ))}
             </ul>
-
-            <div className="section-heading">
-              <h3>{t("week.dailyComparison")}</h3>
-              <Target size={18} />
-            </div>
-            <div
-              className="comparison-table week-comparison-table"
-              role="table"
-              aria-label={t("week.dailyComparison")}
-            >
-              <div className="comparison-row comparison-row--head" role="row">
-                <span role="columnheader">{t("common.date")}</span>
-                <span role="columnheader">{t("review.events")}</span>
-                <span role="columnheader">{t("day.todos")}</span>
-                <span role="columnheader">{t("review.goals")}</span>
-              </div>
-              {days.map((day) => {
-                const events = eventsByDate.get(day.key) ?? [];
-                const todos = todosByDate.get(day.key) ?? [];
-                const dayGoals = dayPlansByDate.get(day.key)?.goals ?? [];
-                return (
-                  <Link
-                    className="comparison-row"
-                    role="row"
-                    to={`/day/${day.key}`}
-                    key={day.key}
-                  >
-                    <strong role="cell">{day.date}</strong>
-                    <span role="cell">
-                      {completionRatio(
-                        events.filter((event) => event.status === "DONE")
-                          .length,
-                        events.length
-                      )}
-                    </span>
-                    <span role="cell">
-                      {completionRatio(
-                        todos.filter((todo) => todo.status === "DONE").length,
-                        todos.length
-                      )}
-                    </span>
-                    <span role="cell">
-                      {completionRatio(
-                        dayGoals.filter((goal) => goal.status === "DONE")
-                          .length,
-                        dayGoals.length
-                      )}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
 
             <div className="section-heading">
               <h3>{t("week.reflection")}</h3>

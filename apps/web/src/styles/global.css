@@ -857,6 +857,10 @@ button.status-dot {
   font-size: var(--text-sm);
 }
 
+.week-comparison-section {
+  margin-top: var(--space-4);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
