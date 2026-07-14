@@ -545,6 +545,62 @@ button.status-dot {
   font-size: var(--text-sm);
 }
 
+.comparison-table {
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.comparison-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 0.55fr) minmax(160px, 1fr) minmax(
+      160px,
+      1fr
+    ) minmax(220px, 1.35fr);
+  gap: var(--space-4);
+  align-items: start;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.comparison-row:first-child {
+  border-top: 0;
+}
+
+.comparison-row--head {
+  min-height: 44px;
+  background: var(--color-surface-raised);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.comparison-row--active {
+  background: var(--color-primary-soft);
+}
+
+.comparison-row:not(.comparison-row--head):hover {
+  background: var(--color-surface-soft);
+}
+
+.comparison-row span,
+.comparison-row strong {
+  min-width: 0;
+}
+
+.comparison-row small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -879,6 +935,15 @@ textarea.input-control {
   .two-column-grid,
   .metric-grid {
     grid-template-columns: 1fr;
+  }
+
+  .comparison-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .comparison-row--head {
+    display: none;
   }
 
   .page-header {

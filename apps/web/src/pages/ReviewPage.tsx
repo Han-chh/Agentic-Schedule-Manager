@@ -1,65 +1,435 @@
-import { useParams } from "react-router-dom";
-import { BarChart3, NotebookPen, Target } from "lucide-react";
-import { Button, Card, EmptyState, Textarea } from "../components/ui";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
+import {
+  BarChart3,
+  CheckCircle2,
+  NotebookPen,
+  Plus,
+  Target,
+  Trash2
+} from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import type { ScopeType } from "@schedule/shared/date/scope";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Textarea,
+  useToast
+} from "../components/ui";
 import { useI18n, type TranslationKey } from "../i18n";
+import { api, type ScopePlan } from "../lib/api";
 
 type ReviewPageProps = {
   scope: "week" | "month" | "year";
 };
 
+const scopeTypeByRoute: Record<ReviewPageProps["scope"], ScopeType> = {
+  week: "WEEKLY",
+  month: "MONTHLY",
+  year: "YEARLY"
+};
+
+function getComparisonKeys(
+  scope: ReviewPageProps["scope"],
+  scopeKey: string
+): string[] {
+  if (scope === "month" && /^\d{4}-\d{2}$/.test(scopeKey)) {
+    const year = scopeKey.slice(0, 4);
+    return Array.from(
+      { length: 12 },
+      (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`
+    );
+  }
+
+  if (scope === "year" && /^\d{4}$/.test(scopeKey)) {
+    const year = Number(scopeKey);
+    return Array.from({ length: 5 }, (_, index) => String(year - 4 + index));
+  }
+
+  return [];
+}
+
+function completionPercent(completed: number, total: number): string {
+  if (total === 0) {
+    return "0%";
+  }
+  return `${Math.round((completed / total) * 100)}%`;
+}
+
+function summarizeText(value: string | null | undefined): string {
+  const normalized = value?.trim();
+  if (!normalized) {
+    return "";
+  }
+  return normalized.length > 90 ? `${normalized.slice(0, 90)}...` : normalized;
+}
+
 export function ReviewPage({ scope }: ReviewPageProps) {
   const params = useParams();
+  const [goalTitle, setGoalTitle] = useState("");
+  const [reflection, setReflection] = useState("");
+  const queryClient = useQueryClient();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const scopeKey = params.weekKey ?? params.monthKey ?? params.year ?? "";
+  const scopeType = scopeTypeByRoute[scope];
   const scopeLabel = t(`scope.${scope}` as TranslationKey);
+  const comparisonKeys = useMemo(
+    () => getComparisonKeys(scope, scopeKey),
+    [scope, scopeKey]
+  );
+
+  const reviewQuery = useQuery({
+    queryKey: ["scope-plan", scope, scopeKey],
+    queryFn: () => api.getScopePlan(scope, scopeKey),
+    enabled: Boolean(scopeKey)
+  });
+
+  const comparisonQueries = useQueries({
+    queries: comparisonKeys.map((key) => ({
+      queryKey: ["scope-plan", scope, key],
+      queryFn: () => api.getScopePlan(scope, key),
+      enabled: comparisonKeys.length > 0
+    }))
+  });
+
+  const invalidateReview = () =>
+    queryClient.invalidateQueries({
+      queryKey: ["scope-plan", scope, scopeKey]
+    });
+
+  useEffect(() => {
+    if (reviewQuery.data) {
+      setReflection(reviewQuery.data.reflection?.content ?? "");
+    }
+  }, [reviewQuery.data]);
+
+  const createGoal = useMutation({
+    mutationFn: api.createGoal,
+    onSuccess: () => {
+      setGoalTitle("");
+      void invalidateReview();
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const updateGoal = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
+      api.updateGoal(id, { status }),
+    onSuccess: () => void invalidateReview()
+  });
+
+  const deleteGoal = useMutation({
+    mutationFn: api.deleteGoal,
+    onSuccess: () => void invalidateReview()
+  });
+
+  const saveReflection = useMutation({
+    mutationFn: (content: string) =>
+      api.setReflection(scopeType, scopeKey, content),
+    onSuccess: () => {
+      void invalidateReview();
+      showToast({ type: "success", title: t("review.reflectionSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("day.reflectionSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const stats = reviewQuery.data?.stats;
+  const todoCompletion = useMemo(() => {
+    if (!stats || stats.todoCount === 0) {
+      return "0%";
+    }
+    return `${Math.round((stats.completedTodoCount / stats.todoCount) * 100)}%`;
+  }, [stats]);
+  const eventCompletion = useMemo(() => {
+    if (!stats || stats.eventCount === 0) {
+      return "0%";
+    }
+    return `${Math.round((stats.completedEventCount / stats.eventCount) * 100)}%`;
+  }, [stats]);
+  const comparisonPlans = useMemo(
+    () =>
+      comparisonQueries
+        .map((query, index) => ({
+          key: comparisonKeys[index],
+          plan: query.data as ScopePlan | undefined
+        }))
+        .filter((item): item is { key: string; plan: ScopePlan } =>
+          Boolean(item.key && item.plan)
+        ),
+    [comparisonKeys, comparisonQueries]
+  );
+  const comparisonLoading = comparisonQueries.some((query) => query.isLoading);
+
+  const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const title = goalTitle.trim();
+    if (title) {
+      createGoal.mutate({ title, scopeType, scopeKey });
+    }
+  };
 
   return (
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <p className="page-kicker">{t("review.kicker", { scope: scopeLabel })}</p>
+          <p className="page-kicker">
+            {t("review.kicker", { scope: scopeLabel })}
+          </p>
           <h1 className="page-title">{scopeKey}</h1>
           <p className="page-description">{t("review.description")}</p>
         </div>
-        <Button icon={<Target size={16} />}>{t("review.addGoal")}</Button>
       </header>
 
-      <div className="workspace-grid">
-        <section className="surface-band">
-          <div className="section-heading">
-            <h2>{t("review.goals")}</h2>
-            <Target size={18} />
-          </div>
-          <EmptyState title={t("review.noGoals")} description={t("review.noGoalsDescription")} />
-        </section>
+      {reviewQuery.isLoading ? (
+        <LoadingState title={t("common.loading")} />
+      ) : null}
+      {reviewQuery.isError ? (
+        <ErrorState
+          title={t("review.loadFailed")}
+          description={(reviewQuery.error as Error).message}
+        />
+      ) : null}
 
-        <aside className="surface-band">
-          <Card title={t("review.stats")} description={t("review.statsDescription")}>
-            <ul className="status-list">
-              <li className="status-row">
-                <span className="status-dot" />
-                <span>{t("review.events")}</span>
-                <span className="muted">0</span>
-              </li>
-              <li className="status-row">
-                <span className="status-dot status-dot--coral" />
-                <span>{t("review.todosCompleted")}</span>
-                <span className="muted">0%</span>
-              </li>
-            </ul>
-          </Card>
-          <Card title={t("review.reflection")} description={t("review.reflectionDescription")}>
-            <Textarea
-              label={t("review.reflectionLabel", { scope: scopeLabel })}
-              placeholder={t("review.reflectionPlaceholder")}
-            />
-            <Button icon={<NotebookPen size={16} />}>{t("common.save")}</Button>
-          </Card>
-          <Card title={t("review.signals")} description={t("review.signalsDescription")}>
-            <BarChart3 size={28} />
-          </Card>
-        </aside>
-      </div>
+      {reviewQuery.data ? (
+        <>
+          <div className="workspace-grid">
+            <section className="surface-band">
+              <div className="section-heading">
+                <h2>{t("review.goals")}</h2>
+                <Target size={18} />
+              </div>
+              <form className="inline-form" onSubmit={handleGoalSubmit}>
+                <Input
+                  label={t("review.goalTitle")}
+                  value={goalTitle}
+                  onChange={(event) => setGoalTitle(event.target.value)}
+                />
+                <Button
+                  type="submit"
+                  icon={<Plus size={16} />}
+                  disabled={createGoal.isPending}
+                >
+                  {t("review.addGoal")}
+                </Button>
+              </form>
+              {reviewQuery.data.goals.length > 0 ? (
+                <ul className="status-list">
+                  {reviewQuery.data.goals.map((goal) => (
+                    <li
+                      className="status-row status-row--actions"
+                      key={goal.id}
+                    >
+                      <button
+                        className={
+                          goal.status === "DONE"
+                            ? "status-dot"
+                            : "status-dot status-dot--amber"
+                        }
+                        aria-label={t("review.toggleGoal")}
+                        onClick={() =>
+                          updateGoal.mutate({
+                            id: goal.id,
+                            status: goal.status === "DONE" ? "OPEN" : "DONE"
+                          })
+                        }
+                      />
+                      <span
+                        className={goal.status === "DONE" ? "is-complete" : ""}
+                      >
+                        {goal.title}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        aria-label={t("common.delete")}
+                        onClick={() => deleteGoal.mutate(goal.id)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  title={t("review.noGoals")}
+                  description={t("review.noGoalsDescription")}
+                />
+              )}
+            </section>
+
+            <aside className="surface-band">
+              <Card
+                title={t("review.stats")}
+                description={t("review.statsDescription")}
+              >
+                <div className="metric-grid">
+                  <div className="metric-tile">
+                    <span>{reviewQuery.data.stats.eventCount}</span>
+                    <p>{t("review.events")}</p>
+                  </div>
+                  <div className="metric-tile">
+                    <span>{eventCompletion}</span>
+                    <p>{t("review.eventsCompleted")}</p>
+                  </div>
+                  <div className="metric-tile">
+                    <span>{todoCompletion}</span>
+                    <p>{t("review.todosCompleted")}</p>
+                  </div>
+                </div>
+              </Card>
+              <Card
+                title={t("review.reflection")}
+                description={t("review.reflectionDescription")}
+              >
+                <Textarea
+                  label={t("review.reflectionLabel", { scope: scopeLabel })}
+                  placeholder={t("review.reflectionPlaceholder")}
+                  value={reflection}
+                  onChange={(event) => setReflection(event.target.value)}
+                />
+                <Button
+                  icon={<NotebookPen size={16} />}
+                  onClick={() => saveReflection.mutate(reflection)}
+                  disabled={saveReflection.isPending}
+                >
+                  {t("common.save")}
+                </Button>
+              </Card>
+              <Card
+                title={t("review.signals")}
+                description={t("review.signalsDescription")}
+              >
+                <div className="signal-row">
+                  <BarChart3 size={28} />
+                  <div>
+                    <strong>
+                      {reviewQuery.data.startDate} - {reviewQuery.data.endDate}
+                    </strong>
+                    <p className="muted">
+                      {reviewQuery.data.todos.length} {t("day.todos")} /{" "}
+                      {reviewQuery.data.events.length} {t("day.events")}
+                    </p>
+                  </div>
+                  <CheckCircle2 size={22} />
+                </div>
+              </Card>
+            </aside>
+          </div>
+
+          {comparisonKeys.length > 0 ? (
+            <section className="surface-band">
+              <div className="section-heading">
+                <div>
+                  <h2>
+                    {scope === "month"
+                      ? t("review.monthComparison")
+                      : t("review.yearComparison")}
+                  </h2>
+                  <p className="muted">
+                    {scope === "month"
+                      ? t("review.monthComparisonDescription")
+                      : t("review.yearComparisonDescription")}
+                  </p>
+                </div>
+                <BarChart3 size={18} />
+              </div>
+              {comparisonLoading && comparisonPlans.length === 0 ? (
+                <LoadingState title={t("common.loading")} />
+              ) : null}
+              {comparisonPlans.length > 0 ? (
+                <div
+                  className="comparison-table"
+                  role="table"
+                  aria-label={t("review.comparisonLabel")}
+                >
+                  <div
+                    className="comparison-row comparison-row--head"
+                    role="row"
+                  >
+                    <span role="columnheader">{t("review.period")}</span>
+                    <span role="columnheader">{t("review.arrangements")}</span>
+                    <span role="columnheader">{t("review.goals")}</span>
+                    <span role="columnheader">{t("review.reflection")}</span>
+                  </div>
+                  {comparisonPlans.map(({ key, plan }) => {
+                    const completedGoals = plan.goals.filter(
+                      (goal) => goal.status === "DONE"
+                    ).length;
+                    const reflectionSummary = summarizeText(
+                      plan.reflection?.content
+                    );
+                    const eventTitles = plan.events
+                      .slice(0, 2)
+                      .map((event) => event.title);
+                    return (
+                      <Link
+                        className={`comparison-row ${key === scopeKey ? "comparison-row--active" : ""}`}
+                        role="row"
+                        to={`/${scope}/${key}`}
+                        key={key}
+                      >
+                        <strong role="cell">{key}</strong>
+                        <span role="cell">
+                          {plan.stats.eventCount} {t("review.events")} /{" "}
+                          {completionPercent(
+                            plan.stats.completedEventCount,
+                            plan.stats.eventCount
+                          )}
+                          {eventTitles.length > 0 ? (
+                            <small>{eventTitles.join(" · ")}</small>
+                          ) : (
+                            <small>{t("review.noArrangements")}</small>
+                          )}
+                        </span>
+                        <span role="cell">
+                          {completedGoals}/{plan.goals.length}{" "}
+                          {t("common.done")}
+                          {plan.goals.length > 0 ? (
+                            <small>
+                              {plan.goals
+                                .slice(0, 2)
+                                .map((goal) => goal.title)
+                                .join(" · ")}
+                            </small>
+                          ) : (
+                            <small>{t("review.noGoals")}</small>
+                          )}
+                        </span>
+                        <span role="cell">
+                          {reflectionSummary ? (
+                            reflectionSummary
+                          ) : (
+                            <small>{t("review.noReflection")}</small>
+                          )}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
