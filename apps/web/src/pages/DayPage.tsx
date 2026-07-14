@@ -15,7 +15,11 @@ import {
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatMinutesToTime } from "@schedule/shared/date/time";
-import type { ScheduleEventRecord, TodoRecord } from "@schedule/shared/types";
+import type {
+  GoalRecord,
+  ScheduleEventRecord,
+  TodoRecord
+} from "@schedule/shared/types";
 import {
   Button,
   Card,
@@ -28,7 +32,7 @@ import {
   useToast
 } from "../components/ui";
 import { useI18n } from "../i18n";
-import { api, type TodoPayload } from "../lib/api";
+import { api, type GoalPayload, type TodoPayload } from "../lib/api";
 
 type TodoFormState = {
   title: string;
@@ -38,6 +42,12 @@ type TodoFormState = {
   status: TodoRecord["status"];
 };
 
+type GoalFormState = {
+  title: string;
+  description: string;
+  status: GoalRecord["status"];
+};
+
 const emptyTodoForm = (date: string): TodoFormState => ({
   title: "",
   date,
@@ -45,6 +55,12 @@ const emptyTodoForm = (date: string): TodoFormState => ({
   priority: "MEDIUM",
   status: "OPEN"
 });
+
+const emptyGoalForm: GoalFormState = {
+  title: "",
+  description: "",
+  status: "OPEN"
+};
 
 function todoToForm(todo: TodoRecord): TodoFormState {
   return {
@@ -66,6 +82,22 @@ function todoPayload(form: TodoFormState): TodoPayload {
   };
 }
 
+function goalToForm(goal: GoalRecord): GoalFormState {
+  return {
+    title: goal.title,
+    description: goal.description ?? "",
+    status: goal.status
+  };
+}
+
+function goalPayload(form: GoalFormState): Partial<GoalPayload> {
+  return {
+    title: form.title.trim(),
+    description: form.description.trim() || undefined,
+    status: form.status
+  };
+}
+
 function priorityClass(priority: TodoRecord["priority"]): string {
   return `priority-badge priority-badge--${priority.toLowerCase()}`;
 }
@@ -81,6 +113,9 @@ export function DayPage() {
   const [editingTodo, setEditingTodo] = useState<TodoRecord | null>(null);
   const [todoForm, setTodoForm] = useState(() => emptyTodoForm(date));
   const [goalTitle, setGoalTitle] = useState("");
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<GoalRecord | null>(null);
+  const [goalForm, setGoalForm] = useState<GoalFormState>(emptyGoalForm);
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
   const { showToast } = useToast();
@@ -206,9 +241,40 @@ export function DayPage() {
   });
 
   const updateGoal = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<GoalPayload> }) =>
+      api.updateGoal(id, input),
+    onSuccess: () => {
+      void invalidateDay();
+      setGoalDialogOpen(false);
+      setEditingGoal(null);
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const toggleGoal = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
       api.updateGoal(id, { status }),
-    onSuccess: () => void invalidateDay()
+    onSuccess: () => void invalidateDay(),
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const deleteGoal = useMutation({
+    mutationFn: api.deleteGoal,
+    onSuccess: () => {
+      void invalidateDay();
+      setGoalDialogOpen(false);
+      setEditingGoal(null);
+    }
   });
 
   const completion = useMemo(() => {
@@ -256,6 +322,9 @@ export function DayPage() {
   const todos = dayQuery.data?.todos ?? [];
   const openTodos = todos.filter((todo) => todo.status !== "DONE");
   const doneTodos = todos.filter((todo) => todo.status === "DONE");
+  const goals = dayQuery.data?.goals ?? [];
+  const openGoals = goals.filter((goal) => goal.status !== "DONE");
+  const doneGoals = goals.filter((goal) => goal.status === "DONE");
 
   const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -263,6 +332,20 @@ export function DayPage() {
     if (title) {
       createGoal.mutate({ title, scopeType: "DAILY", scopeKey: date });
     }
+  };
+
+  const openGoalDialog = (goal: GoalRecord) => {
+    setEditingGoal(goal);
+    setGoalForm(goalToForm(goal));
+    setGoalDialogOpen(true);
+  };
+
+  const handleGoalEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingGoal) {
+      return;
+    }
+    updateGoal.mutate({ id: editingGoal.id, input: goalPayload(goalForm) });
   };
 
   return (
@@ -505,34 +588,80 @@ export function DayPage() {
                 {t("common.add")}
               </Button>
             </form>
-            <ul className="status-list">
-              {dayQuery.data.goals.map((goal) => (
-                <li className="status-row" key={goal.id}>
-                  <button
-                    className={
-                      goal.status === "DONE"
-                        ? "status-dot"
-                        : "status-dot status-dot--amber"
-                    }
-                    aria-label={t("review.toggleGoal")}
-                    onClick={() =>
-                      updateGoal.mutate({
-                        id: goal.id,
-                        status: goal.status === "DONE" ? "OPEN" : "DONE"
-                      })
-                    }
-                  />
-                  <span className={goal.status === "DONE" ? "is-complete" : ""}>
-                    {goal.title}
-                  </span>
-                  <span className="muted">
-                    {goal.status === "DONE"
-                      ? t("common.done")
-                      : t("common.open")}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {goals.length > 0 ? (
+              <ul className="status-list todo-list">
+                {openGoals.map((goal) => (
+                  <li className="status-row todo-row" key={goal.id}>
+                    <button
+                      type="button"
+                      className="complete-toggle"
+                      aria-label={t("review.toggleGoal")}
+                      onClick={() =>
+                        toggleGoal.mutate({ id: goal.id, status: "DONE" })
+                      }
+                    >
+                      <Circle size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => openGoalDialog(goal)}
+                    >
+                      {goal.title}
+                    </button>
+                    <span className="muted">{t("common.open")}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 size={14} />}
+                      aria-label={t("common.delete")}
+                      onClick={() => deleteGoal.mutate(goal.id)}
+                    />
+                  </li>
+                ))}
+                {doneGoals.length > 0 ? (
+                  <li className="todo-completed-divider">
+                    <span>{t("common.done")}</span>
+                  </li>
+                ) : null}
+                {doneGoals.map((goal) => (
+                  <li className="status-row todo-row" key={goal.id}>
+                    <button
+                      type="button"
+                      className="complete-toggle"
+                      aria-label={t("review.toggleGoal")}
+                      onClick={() =>
+                        toggleGoal.mutate({ id: goal.id, status: "OPEN" })
+                      }
+                    >
+                      <CircleCheck size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      className="text-action is-complete"
+                      onClick={() => openGoalDialog(goal)}
+                    >
+                      {goal.title}
+                    </button>
+                    <span className="muted is-complete">
+                      {t("common.done")}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 size={14} />}
+                      aria-label={t("common.delete")}
+                      onClick={() => deleteGoal.mutate(goal.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                title={t("review.noGoals")}
+                description={t("review.noGoalsDescription")}
+              />
+            )}
 
             <div className="section-heading">
               <h2>{t("day.reflection")}</h2>
@@ -666,6 +795,87 @@ export function DayPage() {
             value={todoForm.description}
             onChange={(event) =>
               setTodoForm((current) => ({
+                ...current,
+                description: event.target.value
+              }))
+            }
+          />
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={goalDialogOpen}
+        title={t("review.editGoalTitle")}
+        description={t("review.goalDetailsDescription")}
+        closeLabel={t("common.close")}
+        onClose={() => setGoalDialogOpen(false)}
+        footer={
+          <>
+            {editingGoal ? (
+              <Button
+                type="button"
+                variant="danger"
+                icon={<Trash2 size={16} />}
+                onClick={() => deleteGoal.mutate(editingGoal.id)}
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={() => setGoalDialogOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="day-goal-form"
+              icon={<Pencil size={16} />}
+            >
+              {t("common.save")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="day-goal-form"
+          className="page-stack"
+          autoComplete="off"
+          onSubmit={handleGoalEditSubmit}
+        >
+          <Input
+            label={t("review.goalTitle")}
+            value={goalForm.title}
+            required
+            onChange={(event) =>
+              setGoalForm((current) => ({
+                ...current,
+                title: event.target.value
+              }))
+            }
+          />
+          <label className="input-field">
+            <span className="input-label">{t("review.goalStatus")}</span>
+            <select
+              autoComplete="off"
+              className="input-control"
+              value={goalForm.status}
+              onChange={(event) =>
+                setGoalForm((current) => ({
+                  ...current,
+                  status: event.target.value as GoalRecord["status"]
+                }))
+              }
+            >
+              <option value="OPEN">{t("common.open")}</option>
+              <option value="DONE">{t("common.done")}</option>
+            </select>
+          </label>
+          <Textarea
+            label={t("review.goalDescription")}
+            value={goalForm.description}
+            onChange={(event) =>
+              setGoalForm((current) => ({
                 ...current,
                 description: event.target.value
               }))
