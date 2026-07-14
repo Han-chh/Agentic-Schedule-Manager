@@ -9,7 +9,7 @@ const toastIcons: Record<ToastType, ReactNode> = {
   info: <Info size={18} />
 };
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({ children, dismissLabel = "Dismiss" }: { children: ReactNode; dismissLabel?: string }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const value = useMemo<ToastContextValue>(
@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               variant="ghost"
               size="sm"
               icon={<X size={14} />}
-              aria-label="Dismiss"
+              aria-label={dismissLabel}
               onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
             />
           </div>

@@ -209,6 +209,10 @@ textarea:disabled {
   gap: var(--space-2);
 }
 
+.locale-switch {
+  min-width: 76px;
+}
+
 .page-wrap {
   width: min(1440px, 100%);
   margin: 0 auto;

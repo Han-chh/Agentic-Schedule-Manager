@@ -137,3 +137,29 @@
   - Dialog and drawer are controlled primitives; focus trapping can be strengthened before production UI polish.
 - Next phase:
   - Implement the interactive weekly calendar view and connect event/todo API flows.
+
+## Phase 6 Localization Follow-up
+
+- Completed:
+  - Added centralized English and Chinese frontend locale packs.
+  - Added an app-wide i18n provider with browser-language defaulting, local persistence, and date formatting.
+  - Added a top navigation language switcher for changing between Chinese and English without leaving the page.
+  - Localized Phase 6 route skeletons, app navigation, dialog/drawer labels, toast dismiss labels, and settings copy.
+  - Added unit tests for default English rendering and Chinese toggle persistence.
+- Tests:
+  - Re-ran `npm run lint`.
+  - Re-ran `npm run typecheck`.
+  - Re-ran `npm run test`.
+  - Re-ran `npm run build`.
+  - Verified the frontend responds on `http://127.0.0.1:5174/` while port `5173` was already occupied.
+  - Verified the existing local backend health endpoint responds on `http://127.0.0.1:3001/api/health`.
+- Key decisions:
+  - Keep localization scoped to the frontend at this stage because CLI/API contracts intentionally remain stable English command surfaces.
+  - Use flat translation keys so future Phase 7-10 UI copy can be migrated without nested dictionary coupling.
+  - Persist only the UI language preference in browser storage; planning data remains in SQLite.
+- Known limitations:
+  - The language packs cover the current Phase 6 frontend skeleton, not future Phase 7 CRUD validation messages that are not implemented yet.
+  - Component primitives keep English fallback labels for isolated use, while routed pages pass localized labels.
+  - This verification did not replace the existing process already bound to port `3001`.
+- Next phase:
+  - Reuse the same locale packs when connecting live calendar CRUD, conflict messages, and form validation.

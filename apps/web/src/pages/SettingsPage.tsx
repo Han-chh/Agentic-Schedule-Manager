@@ -1,45 +1,45 @@
 import { DatabaseBackup, Download, SlidersHorizontal } from "lucide-react";
 import { Button, Card, Drawer, Input, useToast } from "../components/ui";
 import { useState } from "react";
+import { useI18n } from "../i18n";
 
 export function SettingsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { showToast } = useToast();
+  const { t } = useI18n();
 
   return (
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <p className="page-kicker">Settings</p>
-          <h1 className="page-title">Local runtime</h1>
-          <p className="page-description">
-            Time display, data export, backup actions, and local access controls.
-          </p>
+          <p className="page-kicker">{t("settings.kicker")}</p>
+          <h1 className="page-title">{t("settings.title")}</h1>
+          <p className="page-description">{t("settings.description")}</p>
         </div>
         <Button icon={<SlidersHorizontal size={16} />} onClick={() => setDrawerOpen(true)}>
-          Runtime
+          {t("common.runtime")}
         </Button>
       </header>
 
       <div className="two-column-grid">
-        <Card title="Time display" description="Defaults align with the local single-user model.">
-          <Input label="Timezone" defaultValue="Asia/Shanghai" />
-          <Input label="Week starts on" defaultValue="Monday" />
+        <Card title={t("settings.timeDisplay")} description={t("settings.timeDisplayDescription")}>
+          <Input label={t("settings.timezone")} defaultValue="Asia/Shanghai" />
+          <Input label={t("common.weekStartsOn")} defaultValue={t("settings.weekStartsMonday")} />
         </Card>
-        <Card title="Data" description="Export and backup controls use the shared service layer.">
+        <Card title={t("settings.data")} description={t("settings.dataDescription")}>
           <div className="topbar-actions">
             <Button
               variant="secondary"
               icon={<Download size={16} />}
-              onClick={() => showToast({ type: "info", title: "Export prepared" })}
+              onClick={() => showToast({ type: "info", title: t("settings.exportPrepared") })}
             >
-              Export
+              {t("common.export")}
             </Button>
             <Button
               icon={<DatabaseBackup size={16} />}
-              onClick={() => showToast({ type: "success", title: "Backup queued" })}
+              onClick={() => showToast({ type: "success", title: t("settings.backupQueued") })}
             >
-              Backup
+              {t("common.backup")}
             </Button>
           </div>
         </Card>
@@ -47,21 +47,22 @@ export function SettingsPage() {
 
       <Drawer
         open={drawerOpen}
-        title="Runtime settings"
-        description="Drawer layout for future settings forms."
+        title={t("settings.runtimeTitle")}
+        description={t("settings.runtimeDescription")}
+        closeLabel={t("common.close")}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setDrawerOpen(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
-            <Button onClick={() => setDrawerOpen(false)}>Save</Button>
+            <Button onClick={() => setDrawerOpen(false)}>{t("common.save")}</Button>
           </>
         }
       >
         <div className="page-stack">
-          <Input label="API host" defaultValue="127.0.0.1" />
-          <Input label="API port" defaultValue="3001" />
+          <Input label={t("settings.apiHost")} defaultValue="127.0.0.1" />
+          <Input label={t("settings.apiPort")} defaultValue="3001" />
         </div>
       </Drawer>
     </div>

@@ -8,10 +8,11 @@ type DialogProps = {
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  closeLabel?: string;
   onClose: () => void;
 };
 
-export function Dialog({ open, title, description, children, footer, onClose }: DialogProps) {
+export function Dialog({ open, title, description, children, footer, closeLabel = "Close", onClose }: DialogProps) {
   if (!open) {
     return null;
   }
@@ -32,7 +33,7 @@ export function Dialog({ open, title, description, children, footer, onClose }: 
             </h2>
             {description ? <p className="card-description">{description}</p> : null}
           </div>
-          <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label="Close" onClick={onClose} />
+          <Button variant="ghost" size="sm" icon={<X size={16} />} aria-label={closeLabel} onClick={onClose} />
         </header>
         <div className="dialog-body">{children}</div>
         {footer ? <footer className="dialog-footer">{footer}</footer> : null}
