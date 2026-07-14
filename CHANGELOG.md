@@ -6,3 +6,6 @@
 
 - Phase 0 product, architecture, data model, API, CLI, UI/UX, testing, risk, and progress documentation.
 - Phase 1 workspace scaffold with React web shell, Fastify server, CLI health command, shared config, testing setup, and loopback-only runtime defaults.
+- Phase 2 domain and persistence foundation with SQLite migrations, planner repository, conflict-safe event writes, and aggregate services.
+- Phase 3 API CRUD and aggregate endpoints with unified error envelopes.
+- Phase 4 direct-service CLI commands for core planning entities and aggregate reads.

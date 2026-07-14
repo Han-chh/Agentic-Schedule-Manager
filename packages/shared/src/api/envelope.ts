@@ -15,3 +15,19 @@ export function createSuccessEnvelope<T>(data: T): ApiEnvelope<T> {
     error: null
   };
 }
+
+export function createErrorEnvelope(
+  code: string,
+  message: string,
+  details?: Record<string, unknown>
+): ApiEnvelope<null> {
+  return {
+    success: false,
+    data: null,
+    error: {
+      code,
+      message,
+      details
+    }
+  };
+}

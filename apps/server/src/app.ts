@@ -2,7 +2,13 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
+import { getDatabase } from "../../../packages/database/src/schema";
 import { registerHealthRoutes } from "./routes/health";
+import { registerEventRoutes } from "./routes/events";
+import { registerTodoRoutes } from "./routes/todos";
+import { registerGoalRoutes } from "./routes/goals";
+import { registerReflectionRoutes } from "./routes/reflections";
+import { registerAggregateRoutes } from "./routes/aggregates";
 import { getServerConfig } from "../../../packages/shared/src/config/env";
 
 export function createServer() {
@@ -10,6 +16,7 @@ export function createServer() {
     logger: false
   });
   const webDistPath = path.resolve(process.cwd(), "apps/web/dist");
+  getDatabase();
 
   if (existsSync(webDistPath)) {
     void app.register(fastifyStatic, {
@@ -28,6 +35,11 @@ export function createServer() {
   }
 
   registerHealthRoutes(app);
+  registerEventRoutes(app);
+  registerTodoRoutes(app);
+  registerGoalRoutes(app);
+  registerReflectionRoutes(app);
+  registerAggregateRoutes(app);
 
   return app;
 }

@@ -1,0 +1,56 @@
+import type { ScopeType } from "./date/scope";
+
+export type EventStatus = "PLANNED" | "DONE" | "CANCELLED";
+export type TodoPriority = "LOW" | "MEDIUM" | "HIGH";
+export type TodoStatus = "OPEN" | "DONE";
+export type GoalStatus = "OPEN" | "DONE";
+
+export type ScheduleEventRecord = {
+  id: string;
+  title: string;
+  date: string;
+  startMinute: number;
+  endMinute: number;
+  description: string | null;
+  categoryId: string | null;
+  location: string | null;
+  color: string | null;
+  status: EventStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TodoRecord = {
+  id: string;
+  title: string;
+  date: string;
+  description: string | null;
+  priority: TodoPriority;
+  dueMinute: number | null;
+  status: TodoStatus;
+  sortOrder: number;
+  categoryId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GoalRecord = {
+  id: string;
+  scopeType: ScopeType;
+  scopeKey: string;
+  title: string;
+  description: string | null;
+  status: GoalStatus;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ReflectionRecord = {
+  id: string;
+  scopeType: ScopeType;
+  scopeKey: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+};

@@ -1,6 +1,15 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@schedule/shared": path.resolve(__dirname, "packages/shared/src"),
+      "@schedule/domain": path.resolve(__dirname, "packages/domain/src"),
+      "@schedule/database": path.resolve(__dirname, "packages/database/src"),
+      "@schedule/api-client": path.resolve(__dirname, "packages/api-client/src")
+    }
+  },
   test: {
     environment: "jsdom",
     globals: true,
