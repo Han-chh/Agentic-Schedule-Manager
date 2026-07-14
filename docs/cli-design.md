@@ -103,9 +103,9 @@ Implemented in the current codebase:
 - category create/list
 - tag create/list
 - export
-
-Deferred to Phase 5:
-
-- import
+- import with `--dry-run`, `--continue-on-error`, and externalId idempotency
 - backup
+
+Deferred:
+
 - optional `--api-url` mode

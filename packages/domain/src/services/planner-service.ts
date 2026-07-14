@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import {
   assertDateKey,
@@ -15,6 +17,10 @@ import type {
   CategoryRecord,
   ExportData,
   GoalRecord,
+  ImportBatchRecord,
+  ImportFailure,
+  ImportRecordRecord,
+  ImportResult,
   ReflectionRecord,
   ScheduleEventRecord,
   TagRecord,
@@ -26,6 +32,8 @@ import {
   eventUpdateSchema,
   goalCreateSchema,
   goalUpdateSchema,
+  importOptionsSchema,
+  importPayloadSchema,
   reflectionSchema,
   settingsUpdateSchema,
   tagSchema,
@@ -34,6 +42,7 @@ import {
 } from "../../../shared/src/validation/planner";
 import { planningConfig } from "../../../shared/src/config/planning";
 import { PlannerRepository } from "../../../database/src/planner-repository";
+import { resolveDatabasePath } from "../../../database/src/sqlite";
 import { NotFoundError, ScheduleConflictError, ValidationAppError } from "../errors";
 import { createId } from "../id";
 
@@ -47,6 +56,11 @@ type ReflectionInput = z.input<typeof reflectionSchema>;
 type CategoryInput = z.input<typeof categorySchema>;
 type TagInput = z.input<typeof tagSchema>;
 type SettingsUpdateInput = z.input<typeof settingsUpdateSchema>;
+type ImportPayloadInput = z.input<typeof importPayloadSchema>;
+type ImportOptionsInput = z.input<typeof importOptionsSchema>;
+type ImportedEntityType = ImportRecordRecord["entityType"];
+
+class DryRunRollback extends Error {}
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -63,41 +77,69 @@ function parseSchema<T extends z.ZodTypeAny>(schema: T, input: unknown): z.outpu
   return parsed.data;
 }
 
+function appErrorToFailure(
+  entityType: ImportedEntityType,
+  index: number,
+  externalId: string | null,
+  error: unknown
+): ImportFailure {
+  if (error instanceof ScheduleConflictError || error instanceof ValidationAppError) {
+    return {
+      entityType,
+      index,
+      externalId,
+      code: error.code,
+      message: error.message,
+      details: error.details
+    };
+  }
+
+  return {
+    entityType,
+    index,
+    externalId,
+    code: "IMPORT_RECORD_FAILED",
+    message: error instanceof Error ? error.message : "Import record failed."
+  };
+}
+
 export class PlannerService {
   constructor(private readonly repository: PlannerRepository) {}
 
-  createEvent(input: EventCreateInput): ScheduleEventRecord {
+  private createEventRecord(input: EventCreateInput): ScheduleEventRecord {
     const parsed = parseSchema(eventCreateSchema, input);
     assertDateKey(parsed.date);
     ensureMinuteRange(parsed.startMinute, parsed.endMinute);
 
-    return this.repository.runImmediateTransaction(() => {
-      const conflict = this.repository.findEventConflict(
-        parsed.date,
-        parsed.startMinute,
-        parsed.endMinute
-      );
+    const conflict = this.repository.findEventConflict(
+      parsed.date,
+      parsed.startMinute,
+      parsed.endMinute
+    );
 
-      if (conflict) {
-        throw new ScheduleConflictError(conflict.id);
-      }
+    if (conflict) {
+      throw new ScheduleConflictError(conflict.id);
+    }
 
-      const timestamp = nowIso();
-      return this.repository.createEvent({
-        id: createId("evt"),
-        title: parsed.title,
-        date: parsed.date,
-        startMinute: parsed.startMinute,
-        endMinute: parsed.endMinute,
-        description: parsed.description ?? null,
-        categoryId: parsed.categoryId ?? null,
-        location: parsed.location ?? null,
-        color: parsed.color ?? null,
-        status: parsed.status ?? "PLANNED",
-        createdAt: timestamp,
-        updatedAt: timestamp
-      });
+    const timestamp = nowIso();
+    return this.repository.createEvent({
+      id: createId("evt"),
+      title: parsed.title,
+      date: parsed.date,
+      startMinute: parsed.startMinute,
+      endMinute: parsed.endMinute,
+      description: parsed.description ?? null,
+      categoryId: parsed.categoryId ?? null,
+      location: parsed.location ?? null,
+      color: parsed.color ?? null,
+      status: parsed.status ?? "PLANNED",
+      createdAt: timestamp,
+      updatedAt: timestamp
     });
+  }
+
+  createEvent(input: EventCreateInput): ScheduleEventRecord {
+    return this.repository.runImmediateTransaction(() => this.createEventRecord(input));
   }
 
   listEvents(date: string): ScheduleEventRecord[] {
@@ -150,7 +192,7 @@ export class PlannerService {
     }
   }
 
-  createTodo(input: TodoCreateInput): TodoRecord {
+  private createTodoRecord(input: TodoCreateInput): TodoRecord {
     const parsed = parseSchema(todoCreateSchema, input);
     const timestamp = nowIso();
     return this.repository.createTodo({
@@ -166,6 +208,10 @@ export class PlannerService {
       createdAt: timestamp,
       updatedAt: timestamp
     });
+  }
+
+  createTodo(input: TodoCreateInput): TodoRecord {
+    return this.createTodoRecord(input);
   }
 
   listTodos(date: string): TodoRecord[] {
@@ -203,7 +249,7 @@ export class PlannerService {
     }
   }
 
-  createGoal(input: GoalCreateInput): GoalRecord {
+  private createGoalRecord(input: GoalCreateInput): GoalRecord {
     const parsed = parseSchema(goalCreateSchema, input);
     const timestamp = nowIso();
     return this.repository.createGoal({
@@ -217,6 +263,10 @@ export class PlannerService {
       createdAt: timestamp,
       updatedAt: timestamp
     });
+  }
+
+  createGoal(input: GoalCreateInput): GoalRecord {
+    return this.createGoalRecord(input);
   }
 
   listGoals(scopeType: GoalRecord["scopeType"], scopeKey: string): GoalRecord[] {
@@ -249,7 +299,7 @@ export class PlannerService {
     }
   }
 
-  setReflection(input: ReflectionInput): ReflectionRecord {
+  private setReflectionRecord(input: ReflectionInput): ReflectionRecord {
     const parsed = parseSchema(reflectionSchema, input);
     const scopeKey = assertScopeKey(parsed.scopeType, parsed.scopeKey);
     const timestamp = nowIso();
@@ -262,6 +312,10 @@ export class PlannerService {
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp
     });
+  }
+
+  setReflection(input: ReflectionInput): ReflectionRecord {
+    return this.setReflectionRecord(input);
   }
 
   getReflection(scopeType: ReflectionRecord["scopeType"], scopeKey: string) {
@@ -278,8 +332,6 @@ export class PlannerService {
     const todos = this.listTodos(validDate);
     const dailyGoals = this.listGoals("DAILY", validDate);
     const reflection = this.getReflection("DAILY", validDate);
-    const completedTodos = todos.filter((todo) => todo.status === "DONE").length;
-    const completedEvents = events.filter((event) => event.status === "DONE").length;
 
     return {
       date: validDate,
@@ -294,9 +346,9 @@ export class PlannerService {
       reflection,
       stats: {
         eventCount: events.length,
-        completedEventCount: completedEvents,
+        completedEventCount: events.filter((event) => event.status === "DONE").length,
         todoCount: todos.length,
-        completedTodoCount: completedTodos
+        completedTodoCount: todos.filter((todo) => todo.status === "DONE").length
       }
     };
   }
@@ -450,5 +502,228 @@ export class PlannerService {
 
   exportData(): ExportData {
     return this.repository.exportAll(nowIso());
+  }
+
+  importData(input: ImportPayloadInput, optionInput: ImportOptionsInput = {}): ImportResult {
+    const payload = parseSchema(importPayloadSchema, input);
+    const options = parseSchema(importOptionsSchema, optionInput);
+    const mode: ImportBatchRecord["mode"] = options.dryRun
+      ? "DRY_RUN"
+      : options.continueOnError
+        ? "CONTINUE_ON_ERROR"
+        : "ATOMIC";
+    const source = options.source ?? payload.source ?? "cli";
+    const batchId = options.dryRun ? null : createId("batch");
+    const batchTimestamp = nowIso();
+    const failures: ImportFailure[] = [];
+    const seenExternalIds = new Set<string>();
+    let created = 0;
+    let skipped = 0;
+
+    const batch: ImportBatchRecord | null = batchId
+      ? {
+          id: batchId,
+          source,
+          externalBatchId: payload.externalBatchId ?? null,
+          mode,
+          status: "PENDING",
+          summaryJson: null,
+          createdAt: batchTimestamp,
+          completedAt: null
+        }
+      : null;
+
+    const createImportRecord = (
+      entityType: ImportedEntityType,
+      externalId: string | undefined,
+      entityId: string | null,
+      status: ImportRecordRecord["status"],
+      errorCode: string | null = null,
+      errorMessage: string | null = null
+    ) => {
+      if (!batch || !externalId) {
+        return;
+      }
+
+      this.repository.createImportRecord({
+        id: createId("importrec"),
+        batchId: batch.id,
+        entityType,
+        externalId,
+        entityId,
+        status,
+        errorCode,
+        errorMessage
+      });
+    };
+
+    const processOne = <T extends { externalId?: string }>(
+      entityType: ImportedEntityType,
+      item: T,
+      index: number,
+      createEntity: () => { id: string }
+    ) => {
+      const externalKey = item.externalId ? `${entityType}:${item.externalId}` : null;
+      if (externalKey && seenExternalIds.has(externalKey)) {
+        throw new ValidationAppError("Duplicate externalId in import payload.", {
+          entityType,
+          index,
+          externalId: item.externalId
+        });
+      }
+
+      if (externalKey) {
+        seenExternalIds.add(externalKey);
+      }
+
+      if (item.externalId && this.repository.getImportRecord(entityType, item.externalId)) {
+        skipped += 1;
+        return;
+      }
+
+      const entity = createEntity();
+      created += 1;
+      createImportRecord(entityType, item.externalId, entity.id, "SUCCEEDED");
+    };
+
+    const operations: Array<{
+      entityType: ImportedEntityType;
+      index: number;
+      externalId?: string;
+      run: () => void;
+    }> = [
+      ...payload.events.map((item, index) => ({
+        entityType: "event" as const,
+        index,
+        externalId: item.externalId,
+        run: () => processOne("event", item, index, () => this.createEventRecord(item))
+      })),
+      ...payload.todos.map((item, index) => ({
+        entityType: "todo" as const,
+        index,
+        externalId: item.externalId,
+        run: () => processOne("todo", item, index, () => this.createTodoRecord(item))
+      })),
+      ...payload.goals.map((item, index) => ({
+        entityType: "goal" as const,
+        index,
+        externalId: item.externalId,
+        run: () => processOne("goal", item, index, () => this.createGoalRecord(item))
+      })),
+      ...payload.reflections.map((item, index) => ({
+        entityType: "reflection" as const,
+        index,
+        externalId: item.externalId,
+        run: () => processOne("reflection", item, index, () => this.setReflectionRecord(item))
+      }))
+    ];
+
+    if (options.continueOnError) {
+      if (batch) {
+        this.repository.createImportBatch(batch);
+      }
+
+      for (const operation of operations) {
+        try {
+          this.repository.runImmediateTransaction(operation.run);
+        } catch (error) {
+          const failure = appErrorToFailure(
+            operation.entityType,
+            operation.index,
+            operation.externalId ?? null,
+            error
+          );
+          failures.push(failure);
+          createImportRecord(
+            operation.entityType,
+            operation.externalId,
+            null,
+            "FAILED",
+            failure.code,
+            failure.message
+          );
+        }
+      }
+    } else {
+      try {
+        this.repository.runImmediateTransaction(() => {
+          if (batch) {
+            this.repository.createImportBatch(batch);
+          }
+          for (const operation of operations) {
+            operation.run();
+          }
+          if (options.dryRun) {
+            throw new DryRunRollback();
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof DryRunRollback)) {
+          const failedOperation = operations.find((operation) => operation.externalId) ?? operations[0];
+          failures.push(
+            appErrorToFailure(
+              failedOperation?.entityType ?? "event",
+              failedOperation?.index ?? 0,
+              failedOperation?.externalId ?? null,
+              error
+            )
+          );
+          created = 0;
+          skipped = 0;
+        }
+      }
+    }
+
+    const result: ImportResult = {
+      dryRun: options.dryRun,
+      atomic: options.atomic,
+      continueOnError: options.continueOnError,
+      batchId,
+      summary: {
+        created,
+        skipped,
+        failed: failures.length
+      },
+      failures
+    };
+
+    if (batch && !options.dryRun) {
+      const completedBatch: ImportBatchRecord = {
+        ...batch,
+        status: failures.length > 0 ? (created > 0 ? "PARTIAL" : "FAILED") : "SUCCEEDED",
+        summaryJson: JSON.stringify(result.summary),
+        completedAt: nowIso()
+      };
+
+      try {
+        this.repository.updateImportBatch(completedBatch);
+      } catch {
+        this.repository.createImportBatch(completedBatch);
+      }
+    }
+
+    return result;
+  }
+
+  exportDataToFile(filePath: string): { path: string; data: ExportData } {
+    const data = this.exportData();
+    const absolutePath = path.resolve(process.cwd(), filePath);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    fs.writeFileSync(absolutePath, `${JSON.stringify(data, null, 2)}\n`);
+    return {
+      path: absolutePath,
+      data
+    };
+  }
+
+  backupDatabase(outputDir = "data/backups"): { path: string } {
+    const databasePath = resolveDatabasePath(process.env.DATABASE_URL || "./data/schedule-manager.db");
+    const absoluteOutputDir = path.resolve(process.cwd(), outputDir);
+    fs.mkdirSync(absoluteOutputDir, { recursive: true });
+    const timestamp = nowIso().replace(/[:.]/g, "-");
+    const backupPath = path.join(absoluteOutputDir, `schedule-manager-${timestamp}.db`);
+    this.repository.checkpointWal();
+    fs.copyFileSync(databasePath, backupPath);
+    return { path: backupPath };
   }
 }

@@ -47,7 +47,11 @@ npm run cli -- todo create --date 2026-07-14 --title "Organize meeting notes" --
 npm run cli -- goal create --scope weekly --scope-key 2026-W29 --title "Finish the first release" --json
 npm run cli -- reflection set --scope daily --scope-key 2026-07-14 --content-file reflection.md --json
 npm run cli -- day get --date 2026-07-14 --json
+npm run cli -- import tests/fixtures/import-plan.json --dry-run --json
+npm run cli -- import tests/fixtures/import-plan.json --json
 npm run cli -- export --json
+npm run cli -- export --output data/exports/schedule-export.json --json
+npm run cli -- backup --json
 ```
 
 ## Networking
@@ -58,5 +62,7 @@ npm run cli -- export --json
 ## Data
 
 - SQLite database path will default to `./data/schedule-manager.db`.
+- `/api/import` and `npm run cli -- import <file> --json` import versioned JSON plans.
+- Import supports `--dry-run`, default atomic behavior, `--continue-on-error`, and `externalId` idempotency.
 - `/api/export` and `npm run cli -- export --json` return a versioned JSON snapshot of the local data.
-- Backup and import flows will be added in later phases.
+- `/api/backup` and `npm run cli -- backup --json` create timestamped SQLite backups.

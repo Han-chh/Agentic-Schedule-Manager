@@ -78,6 +78,48 @@ export const settingsUpdateSchema = z.object({
   allowLanAccess: z.boolean().optional()
 });
 
+const importEventSchema = eventCreateInputSchema.extend({
+  externalId: z.string().min(1).max(200).optional(),
+  source: z.string().max(120).optional()
+});
+
+const importTodoSchema = todoCreateInputSchema.extend({
+  externalId: z.string().min(1).max(200).optional(),
+  source: z.string().max(120).optional()
+});
+
+const importGoalSchema = goalCreateSchema.extend({
+  externalId: z.string().min(1).max(200).optional(),
+  source: z.string().max(120).optional()
+});
+
+const importReflectionSchema = reflectionSchema.extend({
+  externalId: z.string().min(1).max(200).optional(),
+  source: z.string().max(120).optional()
+});
+
+export const importPayloadSchema = z.object({
+  version: z.literal("1.0"),
+  source: z.string().min(1).max(120).optional(),
+  externalBatchId: z.string().min(1).max(200).optional(),
+  events: z.array(importEventSchema).default([]),
+  todos: z.array(importTodoSchema).default([]),
+  goals: z.array(importGoalSchema).default([]),
+  reflections: z.array(importReflectionSchema).default([])
+});
+
+export const importOptionsSchema = z
+  .object({
+    dryRun: z.boolean().default(false),
+    atomic: z.boolean().default(true),
+    continueOnError: z.boolean().default(false),
+    source: z.string().min(1).max(120).optional()
+  })
+  .refine((value) => !(value.atomic && value.continueOnError), {
+    message: "atomic and continueOnError cannot both be enabled.",
+    path: ["continueOnError"]
+  });
+
 export function validateScope(scopeType: z.infer<typeof scopeTypeSchema>, scopeKey: string): string {
   return assertScopeKey(scopeType, scopeKey);
 }

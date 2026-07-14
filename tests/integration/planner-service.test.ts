@@ -105,4 +105,113 @@ describe("planner service", () => {
     expect(plan.scopeKeys.week).toBe("2026-W29");
     db.close();
   });
+
+  it("dry-runs imports without persisting records", () => {
+    const { service, db } = createService();
+    const result = service.importData(
+      {
+        version: "1.0",
+        events: [
+          {
+            externalId: "event-1",
+            title: "Dry run",
+            date: "2026-07-14",
+            start: "09:00",
+            end: "10:00"
+          }
+        ]
+      },
+      { dryRun: true }
+    );
+
+    expect(result.summary).toEqual({ created: 1, skipped: 0, failed: 0 });
+    expect(service.listEvents("2026-07-14")).toHaveLength(0);
+    db.close();
+  });
+
+  it("imports idempotently by externalId", () => {
+    const { service, db } = createService();
+    const payload = {
+      version: "1.0" as const,
+      events: [
+        {
+          externalId: "event-1",
+          title: "Imported",
+          date: "2026-07-14",
+          start: "09:00",
+          end: "10:00"
+        }
+      ]
+    };
+
+    expect(service.importData(payload).summary).toEqual({ created: 1, skipped: 0, failed: 0 });
+    expect(service.importData(payload).summary).toEqual({ created: 0, skipped: 1, failed: 0 });
+    expect(service.listEvents("2026-07-14")).toHaveLength(1);
+    db.close();
+  });
+
+  it("rolls back atomic imports on conflicts", () => {
+    const { service, db } = createService();
+    const result = service.importData({
+      version: "1.0",
+      events: [
+        {
+          externalId: "event-1",
+          title: "First",
+          date: "2026-07-14",
+          start: "09:00",
+          end: "10:00"
+        },
+        {
+          externalId: "event-2",
+          title: "Conflict",
+          date: "2026-07-14",
+          start: "09:30",
+          end: "10:30"
+        }
+      ]
+    });
+
+    expect(result.summary.failed).toBe(1);
+    expect(service.listEvents("2026-07-14")).toHaveLength(0);
+    db.close();
+  });
+
+  it("continues importing valid records when requested", () => {
+    const { service, db } = createService();
+    const result = service.importData(
+      {
+        version: "1.0",
+        events: [
+          {
+            externalId: "event-1",
+            title: "First",
+            date: "2026-07-14",
+            start: "09:00",
+            end: "10:00"
+          },
+          {
+            externalId: "event-2",
+            title: "Conflict",
+            date: "2026-07-14",
+            start: "09:30",
+            end: "10:30"
+          }
+        ],
+        todos: [
+          {
+            externalId: "todo-1",
+            title: "Still imported",
+            date: "2026-07-14"
+          }
+        ]
+      },
+      { atomic: false, continueOnError: true }
+    );
+
+    expect(result.summary).toEqual({ created: 2, skipped: 0, failed: 1 });
+    expect(service.listEvents("2026-07-14")).toHaveLength(1);
+    expect(service.listTodos("2026-07-14")).toHaveLength(1);
+    db.close();
+  });
 });

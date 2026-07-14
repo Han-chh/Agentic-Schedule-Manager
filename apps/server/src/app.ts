@@ -12,6 +12,8 @@ import { registerAggregateRoutes } from "./routes/aggregates";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerExportRoutes } from "./routes/export";
 import { registerTaxonomyRoutes } from "./routes/taxonomy";
+import { registerImportRoutes } from "./routes/import";
+import { registerBackupRoutes } from "./routes/backup";
 import { getServerConfig } from "../../../packages/shared/src/config/env";
 
 export function createServer() {
@@ -46,6 +48,8 @@ export function createServer() {
   registerSettingsRoutes(app);
   registerExportRoutes(app);
   registerTaxonomyRoutes(app);
+  registerImportRoutes(app);
+  registerBackupRoutes(app);
 
   return app;
 }

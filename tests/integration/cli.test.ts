@@ -105,4 +105,31 @@ describe("schedule cli", () => {
     expect(exported.data.reflections[0].content).toBe("A focused day.");
     fs.rmSync(reflectionPath, { force: true });
   });
+
+  it("imports JSON files idempotently", () => {
+    const env = createCliEnv();
+    const importPath = path.join(os.tmpdir(), `plan-${crypto.randomUUID()}.json`);
+    fs.writeFileSync(
+      importPath,
+      JSON.stringify({
+        version: "1.0",
+        events: [
+          {
+            externalId: "cli-event-1",
+            title: "Imported CLI event",
+            date: "2026-07-14",
+            start: "11:00",
+            end: "12:00"
+          }
+        ]
+      })
+    );
+
+    const first = JSON.parse(runCli(["import", importPath, "--json"], env));
+    const second = JSON.parse(runCli(["import", importPath, "--json"], env));
+
+    expect(first.data.summary).toEqual({ created: 1, skipped: 0, failed: 0 });
+    expect(second.data.summary).toEqual({ created: 0, skipped: 1, failed: 0 });
+    fs.rmSync(importPath, { force: true });
+  });
 });

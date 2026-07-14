@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "source": "fixture",
+  "externalBatchId": "fixture-2026-07-14",
+  "events": [
+    {
+      "externalId": "fixture-event-1",
+      "date": "2026-07-14",
+      "title": "Imported focus block",
+      "start": "09:00",
+      "end": "10:00"
+    }
+  ],
+  "todos": [
+    {
+      "externalId": "fixture-todo-1",
+      "date": "2026-07-14",
+      "title": "Review imported plan",
+      "priority": "HIGH"
+    }
+  ],
+  "goals": [
+    {
+      "externalId": "fixture-goal-1",
+      "scopeType": "DAILY",
+      "scopeKey": "2026-07-14",
+      "title": "Validate import workflow"
+    }
+  ],
+  "reflections": [
+    {
+      "externalId": "fixture-reflection-1",
+      "scopeType": "DAILY",
+      "scopeKey": "2026-07-14",
+      "content": "Imported reflection draft."
+    }
+  ]
+}

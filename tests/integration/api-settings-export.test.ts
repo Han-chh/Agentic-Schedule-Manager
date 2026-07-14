@@ -96,4 +96,37 @@ describe("settings taxonomy and export api", () => {
       }
     });
   });
+
+  it("imports data and creates a backup", async () => {
+    const importResponse = await app.inject({
+      method: "POST",
+      url: "/api/import?source=api-test",
+      payload: {
+        version: "1.0",
+        todos: [
+          {
+            externalId: "todo-api-1",
+            title: "Imported from API",
+            date: "2026-07-14"
+          }
+        ]
+      }
+    });
+
+    expect(importResponse.statusCode).toBe(200);
+    expect(importResponse.json().data.summary).toEqual({ created: 1, skipped: 0, failed: 0 });
+
+    const backupDir = path.join(os.tmpdir(), `schedule-backup-${crypto.randomUUID()}`);
+    const backupResponse = await app.inject({
+      method: "POST",
+      url: "/api/backup",
+      payload: {
+        outputDir: backupDir
+      }
+    });
+
+    expect(backupResponse.statusCode).toBe(200);
+    expect(fs.existsSync(backupResponse.json().data.path)).toBe(true);
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  });
 });

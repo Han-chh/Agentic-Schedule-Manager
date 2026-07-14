@@ -5,6 +5,8 @@ import type {
   CategoryRecord,
   ExportData,
   GoalRecord,
+  ImportBatchRecord,
+  ImportRecordRecord,
   ReflectionRecord,
   ScheduleEventRecord,
   TagRecord,
@@ -88,6 +90,28 @@ type SettingRow = {
   allow_lan_access: number;
   created_at: string;
   updated_at: string;
+};
+
+type ImportBatchRow = {
+  id: string;
+  source: string;
+  external_batch_id: string | null;
+  mode: ImportBatchRecord["mode"];
+  status: ImportBatchRecord["status"];
+  summary_json: string | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
+type ImportRecordRow = {
+  id: string;
+  batch_id: string;
+  entity_type: ImportRecordRecord["entityType"];
+  external_id: string;
+  entity_id: string | null;
+  status: ImportRecordRecord["status"];
+  error_code: string | null;
+  error_message: string | null;
 };
 
 function mapEvent(row: EventRow): ScheduleEventRecord {
@@ -180,6 +204,32 @@ function mapSetting(row: SettingRow): AppSettingRecord {
     allowLanAccess: row.allow_lan_access === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at
+  };
+}
+
+function mapImportBatch(row: ImportBatchRow): ImportBatchRecord {
+  return {
+    id: row.id,
+    source: row.source,
+    externalBatchId: row.external_batch_id,
+    mode: row.mode,
+    status: row.status,
+    summaryJson: row.summary_json,
+    createdAt: row.created_at,
+    completedAt: row.completed_at
+  };
+}
+
+function mapImportRecord(row: ImportRecordRow): ImportRecordRecord {
+  return {
+    id: row.id,
+    batchId: row.batch_id,
+    entityType: row.entity_type,
+    externalId: row.external_id,
+    entityId: row.entity_id,
+    status: row.status,
+    errorCode: row.error_code,
+    errorMessage: row.error_message
   };
 }
 
@@ -564,5 +614,77 @@ export class PlannerRepository {
         updatedAt: exportedAt
       })
     };
+  }
+
+  createImportBatch(record: ImportBatchRecord): ImportBatchRecord {
+    this.db
+      .prepare(
+        `INSERT INTO import_batches (
+          id, source, external_batch_id, mode, status, summary_json, created_at, completed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.id,
+        record.source,
+        record.externalBatchId,
+        record.mode,
+        record.status,
+        record.summaryJson,
+        record.createdAt,
+        record.completedAt
+      );
+    return record;
+  }
+
+  updateImportBatch(record: ImportBatchRecord): ImportBatchRecord {
+    this.db
+      .prepare(
+        `UPDATE import_batches
+         SET status = ?, summary_json = ?, completed_at = ?
+         WHERE id = ?`
+      )
+      .run(record.status, record.summaryJson, record.completedAt, record.id);
+    return record;
+  }
+
+  createImportRecord(record: ImportRecordRecord): ImportRecordRecord {
+    this.db
+      .prepare(
+        `INSERT INTO import_records (
+          id, batch_id, entity_type, external_id, entity_id, status, error_code, error_message
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        record.id,
+        record.batchId,
+        record.entityType,
+        record.externalId,
+        record.entityId,
+        record.status,
+        record.errorCode,
+        record.errorMessage
+      );
+    return record;
+  }
+
+  getImportRecord(entityType: ImportRecordRecord["entityType"], externalId: string) {
+    const row = this.db
+      .prepare(
+        `SELECT * FROM import_records
+         WHERE entity_type = ? AND external_id = ? AND status = 'SUCCEEDED'`
+      )
+      .get(entityType, externalId) as ImportRecordRow | undefined;
+    return row ? mapImportRecord(row) : null;
+  }
+
+  listImportBatches(): ImportBatchRecord[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM import_batches ORDER BY created_at DESC`)
+      .all() as ImportBatchRow[];
+    return rows.map(mapImportBatch);
+  }
+
+  checkpointWal(): void {
+    this.db.pragma("wal_checkpoint(FULL)");
   }
 }

@@ -95,3 +95,47 @@ export type ExportData = {
   tags: TagRecord[];
   settings: AppSettingRecord;
 };
+
+export type ImportBatchRecord = {
+  id: string;
+  source: string;
+  externalBatchId: string | null;
+  mode: "DRY_RUN" | "ATOMIC" | "CONTINUE_ON_ERROR";
+  status: "PENDING" | "SUCCEEDED" | "PARTIAL" | "FAILED";
+  summaryJson: string | null;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+export type ImportRecordRecord = {
+  id: string;
+  batchId: string;
+  entityType: "event" | "todo" | "goal" | "reflection";
+  externalId: string;
+  entityId: string | null;
+  status: "SUCCEEDED" | "FAILED" | "SKIPPED";
+  errorCode: string | null;
+  errorMessage: string | null;
+};
+
+export type ImportFailure = {
+  entityType: ImportRecordRecord["entityType"];
+  index: number;
+  externalId: string | null;
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+};
+
+export type ImportResult = {
+  dryRun: boolean;
+  atomic: boolean;
+  continueOnError: boolean;
+  batchId: string | null;
+  summary: {
+    created: number;
+    skipped: number;
+    failed: number;
+  };
+  failures: ImportFailure[];
+};

@@ -91,3 +91,29 @@
   - Frontend still only contains the Phase 1 shell, not the interactive calendar pages.
 - Next phase:
   - Implement import/export/backup, then replace placeholder frontend routes with interactive planning views.
+
+## Phase 5
+
+- Completed:
+  - Added JSON import payload validation for events, todos, goals, and reflections.
+  - Added dry-run imports, default atomic imports, continue-on-error imports, and externalId-based idempotency.
+  - Added ImportBatch and ImportRecord persistence for non-dry-run imports.
+  - Added REST endpoints for `/api/import` and `/api/backup`.
+  - Added CLI `import`, `export --output`, and `backup` commands.
+  - Added WAL checkpointing before SQLite backup file creation.
+  - Added `tests/fixtures/import-plan.json` as a reusable import sample.
+- Tests:
+  - Added service tests for dry-run, idempotent re-import, atomic rollback, and continue-on-error behavior.
+  - Added API tests for import and backup.
+  - Added CLI tests for idempotent JSON import.
+  - Re-ran `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build`.
+  - Manually verified CLI dry-run/import/re-import with a fresh temporary database.
+  - Manually verified `/api/import` dry-run conflict reporting and `/api/backup`.
+- Key decisions:
+  - Only records with `externalId` participate in idempotency. Records without `externalId` import as new user data.
+  - Failed import records do not block future retries; uniqueness only applies to successful import records.
+- Known limitations:
+  - Import failure reporting returns a concise failure list, not a full per-field UI-oriented explanation.
+  - Optional CLI `--api-url` mode remains deferred.
+- Next phase:
+  - Build the frontend design system and page skeletons for Phase 6.

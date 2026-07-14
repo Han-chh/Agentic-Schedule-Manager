@@ -10,3 +10,7 @@ export function openDatabase(databaseUrl: string): Database.Database {
   db.pragma("journal_mode = WAL");
   return db;
 }
+
+export function resolveDatabasePath(databaseUrl: string): string {
+  return path.resolve(process.cwd(), databaseUrl);
+}

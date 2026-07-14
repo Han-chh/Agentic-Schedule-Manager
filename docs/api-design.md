@@ -137,9 +137,9 @@ Implemented in the current codebase:
 - settings
 - categories and tags
 - export
-
-Deferred to Phase 5:
-
-- import
+- import with dry-run, atomic, continue-on-error, source, and externalId idempotency
 - backup
+
+Deferred:
+
 - generated OpenAPI JSON

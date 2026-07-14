@@ -20,6 +20,8 @@ function getExitCode(error: unknown): number {
         return 3;
       case "VALIDATION_ERROR":
         return 2;
+      case "IMPORT_PARTIAL_FAILURE":
+        return 5;
       default:
         return 1;
     }
@@ -493,11 +495,53 @@ tagCommand
   });
 
 program
+  .command("import")
+  .argument("<file>")
+  .option("--dry-run")
+  .option("--atomic")
+  .option("--continue-on-error")
+  .option("--source <source>")
+  .option("--json")
+  .action((file: string, options) => {
+    try {
+      const payload = JSON.parse(fs.readFileSync(file, "utf8"));
+      const result = service.importData(payload, {
+        dryRun: Boolean(options.dryRun),
+        atomic: options.continueOnError ? false : options.atomic !== false,
+        continueOnError: Boolean(options.continueOnError),
+        source: options.source
+      });
+      printResult(result, options.json);
+      if (result.summary.failed > 0) {
+        process.exit(5);
+      }
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+program
   .command("export")
+  .option("--output <file>")
   .option("--json")
   .action((options) => {
     try {
-      printResult(service.exportData(), options.json);
+      const result = options.output
+        ? service.exportDataToFile(options.output)
+        : service.exportData();
+      printResult(result, options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+program
+  .command("backup")
+  .option("--output-dir <directory>")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(service.backupDatabase(options.outputDir), options.json);
     } catch (error) {
       handleError(error, options.json);
     }

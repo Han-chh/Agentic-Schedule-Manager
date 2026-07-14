@@ -30,3 +30,9 @@ export class ValidationAppError extends AppError {
     super(message, "VALIDATION_ERROR", details);
   }
 }
+
+export class ImportPartialFailureError extends AppError {
+  constructor(details?: Record<string, unknown>) {
+    super("Import completed with partial failures.", "IMPORT_PARTIAL_FAILURE", details);
+  }
+}

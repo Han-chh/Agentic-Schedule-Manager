@@ -109,7 +109,8 @@ CREATE TABLE IF NOT EXISTS import_records (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_import_records_unique_entity_external
-  ON import_records(entity_type, external_id);
+  ON import_records(entity_type, external_id)
+  WHERE status = 'SUCCEEDED';
 
 CREATE TABLE IF NOT EXISTS app_settings (
   id TEXT PRIMARY KEY,

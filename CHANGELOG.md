@@ -10,3 +10,4 @@
 - Phase 3 API CRUD and aggregate endpoints with unified error envelopes.
 - Phase 4 direct-service CLI commands for core planning entities and aggregate reads.
 - Completed Phase 2-4 gaps with settings, categories, tags, export, reflection file input, and CLI/API integration tests.
+- Phase 5 import/export/backup workflow with dry-run, atomic import, continue-on-error, externalId idempotency, reusable fixture data, API endpoints, CLI commands, and tests.
