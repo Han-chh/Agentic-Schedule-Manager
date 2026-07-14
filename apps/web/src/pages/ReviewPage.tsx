@@ -38,9 +38,12 @@ const scopeTypeByRoute: Record<ReviewPageProps["scope"], ScopeType> = {
   year: "YEARLY"
 };
 
+const yearComparisonOptions = [1, 3, 5, 10] as const;
+
 function getComparisonKeys(
   scope: ReviewPageProps["scope"],
-  scopeKey: string
+  scopeKey: string,
+  yearCount = 5
 ): string[] {
   if (scope === "month" && /^\d{4}-\d{2}$/.test(scopeKey)) {
     const year = scopeKey.slice(0, 4);
@@ -52,7 +55,9 @@ function getComparisonKeys(
 
   if (scope === "year" && /^\d{4}$/.test(scopeKey)) {
     const year = Number(scopeKey);
-    return Array.from({ length: 5 }, (_, index) => String(year - 4 + index));
+    return Array.from({ length: yearCount }, (_, index) =>
+      String(year - yearCount + 1 + index)
+    );
   }
 
   return [];
@@ -77,6 +82,7 @@ export function ReviewPage({ scope }: ReviewPageProps) {
   const params = useParams();
   const [goalTitle, setGoalTitle] = useState("");
   const [reflection, setReflection] = useState("");
+  const [yearComparisonCount, setYearComparisonCount] = useState(5);
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const { showToast } = useToast();
@@ -84,8 +90,8 @@ export function ReviewPage({ scope }: ReviewPageProps) {
   const scopeType = scopeTypeByRoute[scope];
   const scopeLabel = t(`scope.${scope}` as TranslationKey);
   const comparisonKeys = useMemo(
-    () => getComparisonKeys(scope, scopeKey),
-    [scope, scopeKey]
+    () => getComparisonKeys(scope, scopeKey, yearComparisonCount),
+    [scope, scopeKey, yearComparisonCount]
   );
 
   const reviewQuery = useQuery({
@@ -112,6 +118,68 @@ export function ReviewPage({ scope }: ReviewPageProps) {
       setReflection(reviewQuery.data.reflection?.content ?? "");
     }
   }, [reviewQuery.data]);
+
+  useEffect(() => {
+    if (scope !== "year") {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key === "[") {
+        event.preventDefault();
+        setYearComparisonCount((current) => {
+          const currentIndex = yearComparisonOptions.indexOf(
+            current as (typeof yearComparisonOptions)[number]
+          );
+          return (
+            yearComparisonOptions[Math.max(0, currentIndex - 1)] ?? current
+          );
+        });
+      }
+
+      if (event.key === "]") {
+        event.preventDefault();
+        setYearComparisonCount((current) => {
+          const currentIndex = yearComparisonOptions.indexOf(
+            current as (typeof yearComparisonOptions)[number]
+          );
+          return (
+            yearComparisonOptions[
+              Math.min(yearComparisonOptions.length - 1, currentIndex + 1)
+            ] ?? current
+          );
+        });
+      }
+
+      if (event.key === "1") {
+        event.preventDefault();
+        setYearComparisonCount(1);
+      }
+
+      if (event.key === "5") {
+        event.preventDefault();
+        setYearComparisonCount(5);
+      }
+
+      if (event.key === "0") {
+        event.preventDefault();
+        setYearComparisonCount(10);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [scope]);
 
   const createGoal = useMutation({
     mutationFn: api.createGoal,
@@ -337,7 +405,7 @@ export function ReviewPage({ scope }: ReviewPageProps) {
 
           {comparisonKeys.length > 0 ? (
             <section className="surface-band">
-              <div className="section-heading">
+              <div className="section-heading comparison-heading">
                 <div>
                   <h2>
                     {scope === "month"
@@ -350,7 +418,45 @@ export function ReviewPage({ scope }: ReviewPageProps) {
                       : t("review.yearComparisonDescription")}
                   </p>
                 </div>
-                <BarChart3 size={18} />
+                {scope === "year" ? (
+                  <div className="comparison-controls">
+                    <label className="input-field comparison-count-field">
+                      <span className="input-label">
+                        {t("review.recentYearCount")}
+                      </span>
+                      <select
+                        className="input-control"
+                        value={yearComparisonCount}
+                        onChange={(event) =>
+                          setYearComparisonCount(Number(event.target.value))
+                        }
+                      >
+                        {yearComparisonOptions.map((count) => (
+                          <option value={count} key={count}>
+                            {t("review.recentYearsOption", {
+                              count: String(count)
+                            })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div
+                      className="shortcut-hints"
+                      aria-label={t("review.yearShortcutsLabel")}
+                    >
+                      <span>
+                        <kbd>[</kbd>/<kbd>]</kbd>{" "}
+                        {t("review.shortcutAdjustYears")}
+                      </span>
+                      <span>
+                        <kbd>1</kbd>/<kbd>5</kbd>/<kbd>0</kbd>{" "}
+                        {t("review.shortcutJumpYears")}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <BarChart3 size={18} />
+                )}
               </div>
               {comparisonLoading && comparisonPlans.length === 0 ? (
                 <LoadingState title={t("common.loading")} />
