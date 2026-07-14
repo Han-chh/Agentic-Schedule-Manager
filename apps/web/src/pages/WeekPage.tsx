@@ -321,18 +321,25 @@ export function WeekPage() {
               <div className="calendar-head">
                 <div className="calendar-time">{t("week.time")}</div>
                 {days.map((day) => (
-                  <Link
+                  <div
                     key={day.key}
-                    to={`/day/${day.key}`}
-                    className={`calendar-cell ${day.isToday ? "day-today" : ""} ${
+                    className={`calendar-cell calendar-day-header ${day.isToday ? "day-today" : ""} ${
                       day.isWeekend ? "day-weekend" : ""
                     }`}
                   >
-                    <div className="day-head">
+                    <Link to={`/day/${day.key}`} className="day-head">
                       <span className="day-name">{day.name}</span>
                       <span className="day-date">{day.date}</span>
-                    </div>
-                  </Link>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Plus size={14} />}
+                      onClick={() => openCreateDialog(day.key)}
+                    >
+                      {t("week.addHere")}
+                    </Button>
+                  </div>
                 ))}
               </div>
               <div
@@ -418,14 +425,6 @@ export function WeekPage() {
                         </button>
                       );
                     })}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Plus size={14} />}
-                      onClick={() => openCreateDialog(day.key)}
-                    >
-                      {t("week.addHere")}
-                    </Button>
                   </div>
                 ))}
               </div>
