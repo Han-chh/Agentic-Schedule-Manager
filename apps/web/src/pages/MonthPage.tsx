@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 import {
   addDays,
   endOfISOWeek,
@@ -9,14 +14,29 @@ import {
   startOfISOWeek,
   startOfMonth
 } from "date-fns";
-import { CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import {
+  BarChart3,
+  CalendarDays,
+  Circle,
+  CircleCheck,
+  NotebookPen,
+  Pencil,
+  Plus,
+  Target,
+  Trash2
+} from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { formatMinutesToTime } from "@schedule/shared/date/time";
-import type { ScheduleEventRecord, TodoRecord } from "@schedule/shared/types";
+import type {
+  GoalRecord,
+  ScheduleEventRecord,
+  TodoRecord
+} from "@schedule/shared/types";
 import {
   Button,
   Dialog,
+  EmptyState,
   ErrorState,
   Input,
   LoadingState,
@@ -24,7 +44,13 @@ import {
   useToast
 } from "../components/ui";
 import { useI18n } from "../i18n";
-import { api, type EventPayload, type TodoPayload } from "../lib/api";
+import {
+  api,
+  type EventPayload,
+  type GoalPayload,
+  type ScopePlan,
+  type TodoPayload
+} from "../lib/api";
 
 type EventFormState = {
   title: string;
@@ -43,6 +69,12 @@ type TodoFormState = {
   status: TodoRecord["status"];
 };
 
+type GoalFormState = {
+  title: string;
+  description: string;
+  status: GoalRecord["status"];
+};
+
 const emptyEventForm = (date: string): EventFormState => ({
   title: "",
   date,
@@ -59,6 +91,12 @@ const emptyTodoForm = (date: string): TodoFormState => ({
   priority: "MEDIUM",
   status: "OPEN"
 });
+
+const emptyGoalForm: GoalFormState = {
+  title: "",
+  description: "",
+  status: "OPEN"
+};
 
 function eventToForm(event: ScheduleEventRecord): EventFormState {
   return {
@@ -102,6 +140,48 @@ function todoPayload(form: TodoFormState): TodoPayload {
   };
 }
 
+function goalToForm(goal: GoalRecord): GoalFormState {
+  return {
+    title: goal.title,
+    description: goal.description ?? "",
+    status: goal.status
+  };
+}
+
+function goalPayload(form: GoalFormState): Partial<GoalPayload> {
+  return {
+    title: form.title.trim(),
+    description: form.description.trim() || undefined,
+    status: form.status
+  };
+}
+
+function completionPercent(completed: number, total: number): string {
+  if (total === 0) {
+    return "0%";
+  }
+  return `${Math.round((completed / total) * 100)}%`;
+}
+
+function summarizeText(value: string | null | undefined): string {
+  const normalized = value?.trim();
+  if (!normalized) {
+    return "";
+  }
+  return normalized.length > 90 ? `${normalized.slice(0, 90)}...` : normalized;
+}
+
+function getMonthComparisonKeys(monthKey: string): string[] {
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+    return [];
+  }
+  const year = monthKey.slice(0, 4);
+  return Array.from(
+    { length: 12 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`
+  );
+}
+
 function priorityClass(priority: TodoRecord["priority"]): string {
   return `priority-badge priority-badge--${priority.toLowerCase()}`;
 }
@@ -119,6 +199,11 @@ export function MonthPage() {
   const [todoForm, setTodoForm] = useState(() =>
     emptyTodoForm(format(new Date(), "yyyy-MM-dd"))
   );
+  const [goalTitle, setGoalTitle] = useState("");
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<GoalRecord | null>(null);
+  const [goalForm, setGoalForm] = useState<GoalFormState>(emptyGoalForm);
+  const [reflection, setReflection] = useState("");
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
   const { showToast } = useToast();
@@ -151,6 +236,19 @@ export function MonthPage() {
     queryFn: () => api.getScopePlan("month", monthKey)
   });
 
+  const comparisonKeys = useMemo(
+    () => getMonthComparisonKeys(monthKey),
+    [monthKey]
+  );
+
+  const comparisonQueries = useQueries({
+    queries: comparisonKeys.map((key) => ({
+      queryKey: ["scope-plan", "month", key],
+      queryFn: () => api.getScopePlan("month", key),
+      enabled: comparisonKeys.length > 0
+    }))
+  });
+
   const dayQuery = useQuery({
     queryKey: ["day-plan", selectedDate],
     queryFn: () => api.getDayPlan(selectedDate ?? ""),
@@ -159,8 +257,16 @@ export function MonthPage() {
 
   const invalidateMonth = () =>
     queryClient.invalidateQueries({ queryKey: ["month-calendar", monthKey] });
+  const invalidateMonthComparison = () =>
+    queryClient.invalidateQueries({ queryKey: ["scope-plan", "month"] });
   const invalidateDay = () =>
     queryClient.invalidateQueries({ queryKey: ["day-plan", selectedDate] });
+
+  useEffect(() => {
+    if (monthQuery.data) {
+      setReflection(monthQuery.data.reflection?.content ?? "");
+    }
+  }, [monthQuery.data]);
 
   const eventsByDate = new Map<string, ScheduleEventRecord[]>();
   for (const event of monthQuery.data?.events ?? []) {
@@ -177,6 +283,7 @@ export function MonthPage() {
 
   const refreshPlans = () => {
     void invalidateMonth();
+    void invalidateMonthComparison();
     void invalidateDay();
   };
 
@@ -254,6 +361,72 @@ export function MonthPage() {
     }
   });
 
+  const createGoal = useMutation({
+    mutationFn: api.createGoal,
+    onSuccess: () => {
+      setGoalTitle("");
+      refreshPlans();
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const updateGoal = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<GoalPayload> }) =>
+      api.updateGoal(id, input),
+    onSuccess: () => {
+      setGoalDialogOpen(false);
+      setEditingGoal(null);
+      refreshPlans();
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const toggleGoal = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "OPEN" | "DONE" }) =>
+      api.updateGoal(id, { status }),
+    onSuccess: refreshPlans,
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("review.goalSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const deleteGoal = useMutation({
+    mutationFn: api.deleteGoal,
+    onSuccess: () => {
+      setGoalDialogOpen(false);
+      setEditingGoal(null);
+      refreshPlans();
+    }
+  });
+
+  const saveReflection = useMutation({
+    mutationFn: (content: string) =>
+      api.setReflection("MONTHLY", monthKey, content),
+    onSuccess: () => {
+      refreshPlans();
+      showToast({ type: "success", title: t("review.reflectionSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("day.reflectionSaveFailed"),
+        message: error.message
+      })
+  });
+
   const openDay = (date: string) => {
     setSelectedDate(date);
     setEditingEvent(null);
@@ -291,6 +464,41 @@ export function MonthPage() {
       createTodo.mutate(payload);
     }
   };
+
+  const handleGoalSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const title = goalTitle.trim();
+    if (title) {
+      createGoal.mutate({ title, scopeType: "MONTHLY", scopeKey: monthKey });
+    }
+  };
+
+  const openGoalDialog = (goal: GoalRecord) => {
+    setEditingGoal(goal);
+    setGoalForm(goalToForm(goal));
+    setGoalDialogOpen(true);
+  };
+
+  const handleGoalEditSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingGoal) {
+      return;
+    }
+    updateGoal.mutate({ id: editingGoal.id, input: goalPayload(goalForm) });
+  };
+
+  const comparisonPlans = comparisonQueries
+    .map((query, index) => ({
+      key: comparisonKeys[index],
+      plan: query.data as ScopePlan | undefined
+    }))
+    .filter((item): item is { key: string; plan: ScopePlan } =>
+      Boolean(item.key && item.plan)
+    );
+  const comparisonLoading = comparisonQueries.some((query) => query.isLoading);
+  const goals = monthQuery.data?.goals ?? [];
+  const openGoals = goals.filter((goal) => goal.status !== "DONE");
+  const doneGoals = goals.filter((goal) => goal.status === "DONE");
 
   return (
     <div className="page-stack">
@@ -367,6 +575,213 @@ export function MonthPage() {
             );
           })}
         </section>
+      ) : null}
+
+      {monthQuery.data ? (
+        <>
+          <div className="workspace-grid">
+            <section className="surface-band">
+              <div className="section-heading">
+                <h2>{t("review.goals")}</h2>
+                <Target size={18} />
+              </div>
+              <form
+                className="inline-form"
+                autoComplete="off"
+                onSubmit={handleGoalSubmit}
+              >
+                <Input
+                  label={t("review.goalTitle")}
+                  value={goalTitle}
+                  onChange={(event) => setGoalTitle(event.target.value)}
+                />
+                <Button
+                  type="submit"
+                  icon={<Plus size={16} />}
+                  disabled={createGoal.isPending}
+                >
+                  {t("review.addGoal")}
+                </Button>
+              </form>
+              {goals.length > 0 ? (
+                <ul className="status-list todo-list">
+                  {openGoals.map((goal) => (
+                    <li className="status-row todo-row" key={goal.id}>
+                      <button
+                        type="button"
+                        className="complete-toggle"
+                        aria-label={t("review.toggleGoal")}
+                        onClick={() =>
+                          toggleGoal.mutate({ id: goal.id, status: "DONE" })
+                        }
+                      >
+                        <Circle size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-action"
+                        onClick={() => openGoalDialog(goal)}
+                      >
+                        {goal.title}
+                      </button>
+                      <span className="muted">{t("common.open")}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        aria-label={t("common.delete")}
+                        onClick={() => deleteGoal.mutate(goal.id)}
+                      />
+                    </li>
+                  ))}
+                  {doneGoals.length > 0 ? (
+                    <li className="todo-completed-divider">
+                      <span>{t("common.done")}</span>
+                    </li>
+                  ) : null}
+                  {doneGoals.map((goal) => (
+                    <li className="status-row todo-row" key={goal.id}>
+                      <button
+                        type="button"
+                        className="complete-toggle"
+                        aria-label={t("review.toggleGoal")}
+                        onClick={() =>
+                          toggleGoal.mutate({ id: goal.id, status: "OPEN" })
+                        }
+                      >
+                        <CircleCheck size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-action is-complete"
+                        onClick={() => openGoalDialog(goal)}
+                      >
+                        {goal.title}
+                      </button>
+                      <span className="muted is-complete">
+                        {t("common.done")}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        aria-label={t("common.delete")}
+                        onClick={() => deleteGoal.mutate(goal.id)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  title={t("review.noGoals")}
+                  description={t("review.noGoalsDescription")}
+                />
+              )}
+            </section>
+
+            <aside className="surface-band">
+              <div className="section-heading">
+                <h2>{t("review.reflection")}</h2>
+                <NotebookPen size={18} />
+              </div>
+              <Textarea
+                label={t("review.reflectionLabel", { scope: t("scope.month") })}
+                placeholder={t("review.reflectionPlaceholder")}
+                value={reflection}
+                onChange={(event) => setReflection(event.target.value)}
+              />
+              <Button
+                icon={<NotebookPen size={16} />}
+                onClick={() => saveReflection.mutate(reflection)}
+                disabled={saveReflection.isPending}
+              >
+                {t("common.save")}
+              </Button>
+            </aside>
+          </div>
+
+          <section className="surface-band">
+            <div className="section-heading comparison-heading">
+              <div>
+                <h2>{t("review.monthComparison")}</h2>
+                <p className="muted">
+                  {t("review.monthComparisonDescription")}
+                </p>
+              </div>
+              <BarChart3 size={18} />
+            </div>
+            {comparisonLoading && comparisonPlans.length === 0 ? (
+              <LoadingState title={t("common.loading")} />
+            ) : null}
+            {comparisonPlans.length > 0 ? (
+              <div
+                className="comparison-table"
+                role="table"
+                aria-label={t("review.comparisonLabel")}
+              >
+                <div className="comparison-row comparison-row--head" role="row">
+                  <span role="columnheader">{t("review.period")}</span>
+                  <span role="columnheader">{t("review.arrangements")}</span>
+                  <span role="columnheader">{t("review.goals")}</span>
+                  <span role="columnheader">{t("review.reflection")}</span>
+                </div>
+                {comparisonPlans.map(({ key, plan }) => {
+                  const completedGoals = plan.goals.filter(
+                    (goal) => goal.status === "DONE"
+                  ).length;
+                  const reflectionSummary = summarizeText(
+                    plan.reflection?.content
+                  );
+                  const eventTitles = plan.events
+                    .slice(0, 2)
+                    .map((event) => event.title);
+                  return (
+                    <Link
+                      className={`comparison-row ${key === monthKey ? "comparison-row--active" : ""}`}
+                      role="row"
+                      to={`/month/${key}`}
+                      key={key}
+                    >
+                      <strong role="cell">{key}</strong>
+                      <span role="cell">
+                        {plan.stats.eventCount} {t("review.events")} /{" "}
+                        {completionPercent(
+                          plan.stats.completedEventCount,
+                          plan.stats.eventCount
+                        )}
+                        {eventTitles.length > 0 ? (
+                          <small>{eventTitles.join(" · ")}</small>
+                        ) : (
+                          <small>{t("review.noArrangements")}</small>
+                        )}
+                      </span>
+                      <span role="cell">
+                        {completedGoals}/{plan.goals.length} {t("common.done")}
+                        {plan.goals.length > 0 ? (
+                          <small>
+                            {plan.goals
+                              .slice(0, 2)
+                              .map((goal) => goal.title)
+                              .join(" · ")}
+                          </small>
+                        ) : (
+                          <small>{t("review.noGoals")}</small>
+                        )}
+                      </span>
+                      <span role="cell">
+                        {reflectionSummary ? (
+                          reflectionSummary
+                        ) : (
+                          <small>{t("review.noReflection")}</small>
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+        </>
       ) : null}
 
       <Dialog
@@ -642,6 +1057,83 @@ export function MonthPage() {
             </section>
           </div>
         ) : null}
+      </Dialog>
+
+      <Dialog
+        open={goalDialogOpen}
+        title={t("review.editGoalTitle")}
+        description={t("review.goalDetailsDescription")}
+        closeLabel={t("common.close")}
+        onClose={() => setGoalDialogOpen(false)}
+        footer={
+          <>
+            {editingGoal ? (
+              <Button
+                type="button"
+                variant="danger"
+                icon={<Trash2 size={16} />}
+                onClick={() => deleteGoal.mutate(editingGoal.id)}
+              >
+                {t("common.delete")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              onClick={() => setGoalDialogOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="goal-form" icon={<Pencil size={16} />}>
+              {t("common.save")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="goal-form"
+          className="page-stack"
+          autoComplete="off"
+          onSubmit={handleGoalEditSubmit}
+        >
+          <Input
+            label={t("review.goalTitle")}
+            value={goalForm.title}
+            required
+            onChange={(event) =>
+              setGoalForm((current) => ({
+                ...current,
+                title: event.target.value
+              }))
+            }
+          />
+          <label className="input-field">
+            <span className="input-label">{t("review.goalStatus")}</span>
+            <select
+              autoComplete="off"
+              className="input-control"
+              value={goalForm.status}
+              onChange={(event) =>
+                setGoalForm((current) => ({
+                  ...current,
+                  status: event.target.value as GoalRecord["status"]
+                }))
+              }
+            >
+              <option value="OPEN">{t("common.open")}</option>
+              <option value="DONE">{t("common.done")}</option>
+            </select>
+          </label>
+          <Textarea
+            label={t("review.goalDescription")}
+            value={goalForm.description}
+            onChange={(event) =>
+              setGoalForm((current) => ({
+                ...current,
+                description: event.target.value
+              }))
+            }
+          />
+        </form>
       </Dialog>
     </div>
   );
