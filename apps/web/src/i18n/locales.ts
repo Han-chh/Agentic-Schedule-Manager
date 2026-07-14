@@ -127,7 +127,7 @@ export const en = {
   "review.yearComparisonDescription":
     "Compare reflections, goals, and scheduled work across adjacent years.",
   "review.recentYearCount": "Years shown",
-  "review.recentYearsOption": "Recent {count} years",
+  "review.yearCountInvalid": "Enter a positive whole number.",
   "review.yearShortcutsLabel": "Year comparison shortcuts",
   "review.shortcutAdjustYears": "adjust years",
   "review.shortcutJumpYears": "jump to 1/5/10 years",
@@ -276,7 +276,7 @@ export const zh: Record<TranslationKey, string> = {
   "review.yearComparison": "年度纵向对比",
   "review.yearComparisonDescription": "对比相邻年份的反思、目标和时间安排。",
   "review.recentYearCount": "显示年数",
-  "review.recentYearsOption": "最近 {count} 年",
+  "review.yearCountInvalid": "请输入正整数。",
   "review.yearShortcutsLabel": "年度对比快捷键",
   "review.shortcutAdjustYears": "调整年数",
   "review.shortcutJumpYears": "切换到 1/5/10 年",

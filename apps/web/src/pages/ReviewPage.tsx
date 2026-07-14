@@ -38,8 +38,6 @@ const scopeTypeByRoute: Record<ReviewPageProps["scope"], ScopeType> = {
   year: "YEARLY"
 };
 
-const yearComparisonOptions = [1, 3, 5, 10] as const;
-
 function getComparisonKeys(
   scope: ReviewPageProps["scope"],
   scopeKey: string,
@@ -82,17 +80,32 @@ export function ReviewPage({ scope }: ReviewPageProps) {
   const params = useParams();
   const [goalTitle, setGoalTitle] = useState("");
   const [reflection, setReflection] = useState("");
-  const [yearComparisonCount, setYearComparisonCount] = useState(5);
+  const [yearComparisonInput, setYearComparisonInput] = useState("5");
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const { showToast } = useToast();
   const scopeKey = params.weekKey ?? params.monthKey ?? params.year ?? "";
   const scopeType = scopeTypeByRoute[scope];
   const scopeLabel = t(`scope.${scope}` as TranslationKey);
-  const comparisonKeys = useMemo(
-    () => getComparisonKeys(scope, scopeKey, yearComparisonCount),
-    [scope, scopeKey, yearComparisonCount]
-  );
+  const yearComparisonCount = useMemo(() => {
+    const normalized = yearComparisonInput.trim();
+    if (!/^[1-9]\d*$/.test(normalized)) {
+      return null;
+    }
+    return Number(normalized);
+  }, [yearComparisonInput]);
+  const yearComparisonError =
+    scope === "year" && yearComparisonCount === null
+      ? t("review.yearCountInvalid")
+      : "";
+  const comparisonKeys = useMemo(() => {
+    if (scope === "year" && yearComparisonCount === null) {
+      return [];
+    }
+    return getComparisonKeys(scope, scopeKey, yearComparisonCount ?? 5);
+  }, [scope, scopeKey, yearComparisonCount]);
+  const shouldShowComparison =
+    scope === "year" ? /^\d{4}$/.test(scopeKey) : comparisonKeys.length > 0;
 
   const reviewQuery = useQuery({
     queryKey: ["scope-plan", scope, scopeKey],
@@ -137,43 +150,29 @@ export function ReviewPage({ scope }: ReviewPageProps) {
 
       if (event.key === "[") {
         event.preventDefault();
-        setYearComparisonCount((current) => {
-          const currentIndex = yearComparisonOptions.indexOf(
-            current as (typeof yearComparisonOptions)[number]
-          );
-          return (
-            yearComparisonOptions[Math.max(0, currentIndex - 1)] ?? current
-          );
-        });
+        setYearComparisonInput((current) =>
+          String(Math.max(1, (Number(current) || 1) - 1))
+        );
       }
 
       if (event.key === "]") {
         event.preventDefault();
-        setYearComparisonCount((current) => {
-          const currentIndex = yearComparisonOptions.indexOf(
-            current as (typeof yearComparisonOptions)[number]
-          );
-          return (
-            yearComparisonOptions[
-              Math.min(yearComparisonOptions.length - 1, currentIndex + 1)
-            ] ?? current
-          );
-        });
+        setYearComparisonInput((current) => String((Number(current) || 0) + 1));
       }
 
       if (event.key === "1") {
         event.preventDefault();
-        setYearComparisonCount(1);
+        setYearComparisonInput("1");
       }
 
       if (event.key === "5") {
         event.preventDefault();
-        setYearComparisonCount(5);
+        setYearComparisonInput("5");
       }
 
       if (event.key === "0") {
         event.preventDefault();
-        setYearComparisonCount(10);
+        setYearComparisonInput("10");
       }
     };
 
@@ -403,7 +402,7 @@ export function ReviewPage({ scope }: ReviewPageProps) {
             </aside>
           </div>
 
-          {comparisonKeys.length > 0 ? (
+          {shouldShowComparison ? (
             <section className="surface-band">
               <div className="section-heading comparison-heading">
                 <div>
@@ -424,21 +423,24 @@ export function ReviewPage({ scope }: ReviewPageProps) {
                       <span className="input-label">
                         {t("review.recentYearCount")}
                       </span>
-                      <select
+                      <input
+                        aria-invalid={Boolean(yearComparisonError)}
                         className="input-control"
-                        value={yearComparisonCount}
+                        inputMode="numeric"
+                        min={1}
+                        pattern="[1-9][0-9]*"
+                        step={1}
+                        type="number"
+                        value={yearComparisonInput}
                         onChange={(event) =>
-                          setYearComparisonCount(Number(event.target.value))
+                          setYearComparisonInput(event.target.value)
                         }
-                      >
-                        {yearComparisonOptions.map((count) => (
-                          <option value={count} key={count}>
-                            {t("review.recentYearsOption", {
-                              count: String(count)
-                            })}
-                          </option>
-                        ))}
-                      </select>
+                      />
+                      {yearComparisonError ? (
+                        <span className="input-error">
+                          {yearComparisonError}
+                        </span>
+                      ) : null}
                     </label>
                     <div
                       className="shortcut-hints"
