@@ -1,6 +1,6 @@
 # Agent MCP Design
 
-This document defines the MCP surface an agent should expose for the schedule manager. The current implementation target is the local CLI; each MCP tool maps directly to a CLI command and should pass `--json`.
+This document defines the MCP surface an agent should expose for Agentic Schedule Manager. The current implementation target is the local CLI; each MCP tool maps directly to a CLI command and should pass `--json`.
 
 ## Tool Naming
 

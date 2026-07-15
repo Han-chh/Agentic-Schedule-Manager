@@ -32,7 +32,7 @@ describe("frontend localization", () => {
     );
 
     expect(screen.getByText("en")).toBeInTheDocument();
-    expect(screen.getByText("Schedule Manager")).toBeInTheDocument();
+    expect(screen.getByText("Agentic Schedule Manager")).toBeInTheDocument();
   });
 
   it("toggles to Chinese and persists the locale", async () => {

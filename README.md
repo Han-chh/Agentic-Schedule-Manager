@@ -1,6 +1,6 @@
-# Local Schedule Manager
+# Agentic Schedule Manager
 
-Local Schedule Manager is a local-first planning system for a single user. It includes a React browser UI, Fastify REST API, SQLite persistence, and an agent-friendly CLI. All entry points share the same domain rules.
+Agentic Schedule Manager is a local-first planning system for a single user. It includes a React browser UI, Fastify REST API, SQLite persistence, and an agent-friendly CLI. All entry points share the same domain rules.
 
 Chinese documentation: [README.zh-CN.md](README.zh-CN.md)
 
@@ -170,7 +170,7 @@ The CLI uses the same application service and SQLite database as the API, so it 
 
 For MCP-style integration, map each MCP tool to a CLI command and always pass `--json`. The intended MCP surface is documented in [agent/MCP.md](agent/MCP.md). Agent operating rules are documented in [agent/README.md](agent/README.md) and [agent/SKILL.md](agent/SKILL.md).
 
-Use [agent/BOOTSTRAP_PROMPT.md](agent/BOOTSTRAP_PROMPT.md) when starting a fresh agent. The prompt instructs the agent to learn the schedule manager from the repository docs, install or mirror the MCP and skill assets in its own workspace when supported, verify the CLI, and keep git history visible while it works.
+Use [agent/BOOTSTRAP_PROMPT.md](agent/BOOTSTRAP_PROMPT.md) when starting a fresh agent. The prompt instructs the agent to learn Agentic Schedule Manager from the repository docs, install or mirror the MCP and skill assets in its own workspace when supported, verify the CLI, and keep git history visible while it works.
 
 Agent safety rules:
 

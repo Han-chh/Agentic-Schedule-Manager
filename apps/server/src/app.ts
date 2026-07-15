@@ -32,7 +32,7 @@ export function createServer() {
     app.get("/", async () => ({
       success: true,
       data: {
-        name: "schedule-manager",
+        name: "agentic-schedule-manager",
         status: "ok"
       },
       error: null

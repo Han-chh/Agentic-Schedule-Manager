@@ -1,6 +1,6 @@
-# Schedule Manager Agent Skill
+# Agentic Schedule Manager Agent Skill
 
-Use this skill when an agent needs to inspect or modify the user's local schedule manager through the repository CLI.
+Use this skill when an agent needs to inspect or modify the user's Agentic Schedule Manager data through the repository CLI.
 
 ## Operating Rule
 

@@ -1,6 +1,6 @@
-# 本地日程管理器
+# Agentic Schedule Manager
 
-Local Schedule Manager 是一个本地优先的单用户日程管理系统，包含 React 浏览器界面、Fastify REST API、SQLite 本地持久化，以及适合 AI agent 和自动化脚本使用的 CLI。所有入口共用同一套领域规则。
+Agentic Schedule Manager 是一个本地优先的单用户日程管理系统，包含 React 浏览器界面、Fastify REST API、SQLite 本地持久化，以及适合 AI agent 和自动化脚本使用的 CLI。所有入口共用同一套领域规则。
 
 英文文档：[README.md](README.md)
 

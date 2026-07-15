@@ -2,7 +2,7 @@
 
 ## Overview
 
-This project is a local-first browser/server schedule manager for a single user. It provides weekly calendar planning, daily execution, periodic goals, reflections, a local REST API, and an agent-friendly CLI backed by one shared domain layer.
+Agentic Schedule Manager is a local-first browser/server planning system for a single user. It provides weekly calendar planning, daily execution, periodic goals, reflections, a local REST API, and an agent-friendly CLI backed by one shared domain layer.
 
 ## Product Goals
 

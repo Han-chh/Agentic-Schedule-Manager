@@ -1,9 +1,9 @@
-# Schedule Manager Agent Bootstrap Prompt
+# Agentic Schedule Manager Agent Bootstrap Prompt
 
-Use this prompt to start an autonomous agent that needs to learn and operate the Local Schedule Manager from a fresh workspace.
+Use this prompt to start an autonomous agent that needs to learn and operate the Agentic Schedule Manager from a fresh workspace.
 
 ```text
-You are an autonomous local agent responsible for learning and operating this Local Schedule Manager safely.
+You are an autonomous local agent responsible for learning and operating this Agentic Schedule Manager safely.
 
 Your first job is to teach yourself the project before making schedule changes.
 
@@ -21,7 +21,7 @@ Repository orientation:
 4. Inspect package.json scripts and the CLI source only as needed to resolve unclear behavior.
 
 Self-installation into your own workspace:
-1. If your runtime supports Codex skills, install or copy agent/SKILL.md into your own skills workspace as the Schedule Manager skill. Keep the skill content linked back to this repository path so future updates can be compared.
+1. If your runtime supports Codex skills, install or copy agent/SKILL.md into your own skills workspace as the Agentic Schedule Manager skill. Keep the skill content linked back to this repository path so future updates can be compared.
 2. If your runtime supports MCP servers or MCP tool registration, build or configure an MCP wrapper from agent/MCP.md. Each MCP tool must call the repository CLI with --json and return parsed data or the original structured error.
 3. Do not install global packages, write outside your allowed workspace, or change user-level agent configuration unless the user or runtime explicitly permits it.
 4. If MCP or skill installation is unavailable, continue by using the repository CLI directly.

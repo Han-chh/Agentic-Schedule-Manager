@@ -1,6 +1,6 @@
 # 日程 Agent 接口
 
-本文档说明 AI agent 如何连接、操作和部署 Local Schedule Manager。
+本文档说明 AI agent 如何连接、操作和部署 Agentic Schedule Manager。
 
 英文文档：[README.md](README.md)
 

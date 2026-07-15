@@ -50,7 +50,7 @@ if exist package-lock.json (
 )
 if errorlevel 1 exit /b 1
 
-echo Starting schedule manager...
+echo Starting Agentic Schedule Manager...
 echo Web: http://127.0.0.1:%WEB_PORT%
 echo API: http://127.0.0.1:%APP_PORT%
 call npm run dev

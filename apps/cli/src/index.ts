@@ -56,7 +56,7 @@ function printResult<T>(data: T, json = false): void {
   console.log(JSON.stringify(data, null, 2));
 }
 
-program.name("schedule-cli").description("Local schedule manager CLI");
+program.name("schedule-cli").description("Agentic Schedule Manager CLI");
 
 program
   .command("health")

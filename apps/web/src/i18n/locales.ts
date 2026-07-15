@@ -3,7 +3,7 @@ export const defaultLocale = "en";
 export const localeStorageKey = "schedule-manager-locale";
 
 export const en = {
-  "app.brand.name": "Schedule Manager",
+  "app.brand.name": "Agentic Schedule Manager",
   "app.brand.subtitle": "Local planning workspace",
   "common.add": "Add",
   "common.backToWeek": "Back to week",

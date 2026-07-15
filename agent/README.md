@@ -1,6 +1,6 @@
 # Schedule Agent Interface
 
-This document explains how an AI agent should connect to, operate, and deploy against the Local Schedule Manager.
+This document explains how an AI agent should connect to, operate, and deploy against the Agentic Schedule Manager.
 
 Chinese documentation: [README.zh-CN.md](README.zh-CN.md)
 
