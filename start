@@ -1,0 +1,70 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT_DIR"
+
+OS_NAME=$(uname -s 2>/dev/null || printf unknown)
+case "$OS_NAME" in
+  Darwin*) PLATFORM="mac" ;;
+  Linux*) PLATFORM="linux" ;;
+  *) PLATFORM="unknown" ;;
+esac
+
+printf 'Detected system: %s (%s)\n' "$PLATFORM" "$OS_NAME"
+
+if [ "$PLATFORM" = "unknown" ]; then
+  printf 'Unsupported Unix-like system. Use start.cmd on Windows.\n' >&2
+  exit 1
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  printf 'Node.js is not installed or not in PATH. Install Node.js 24+ first.\n' >&2
+  exit 1
+fi
+
+if ! command -v npm >/dev/null 2>&1; then
+  printf 'npm is not installed or not in PATH. Install npm 11+ first.\n' >&2
+  exit 1
+fi
+
+NODE_MAJOR=$(node -p "Number(process.versions.node.split('.')[0])")
+NPM_MAJOR=$(npm -v | awk -F. '{print $1}')
+
+if [ "$NODE_MAJOR" -lt 24 ]; then
+  printf 'Node.js 24+ is required. Current version: %s\n' "$(node -v)" >&2
+  exit 1
+fi
+
+if [ "$NPM_MAJOR" -lt 11 ]; then
+  printf 'npm 11+ is required. Current version: %s\n' "$(npm -v)" >&2
+  exit 1
+fi
+
+read_env_value() {
+  key="$1"
+  fallback="$2"
+  if [ -f .env ]; then
+    value=$(grep -E "^${key}=" .env | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    if [ -n "$value" ]; then
+      printf '%s' "$value"
+      return
+    fi
+  fi
+  printf '%s' "$fallback"
+}
+
+APP_PORT=${APP_PORT:-$(read_env_value APP_PORT 3001)}
+WEB_PORT=${WEB_PORT:-$(read_env_value WEB_PORT 5173)}
+
+printf 'Checking and installing project dependencies...\n'
+if [ -f package-lock.json ]; then
+  npm ci
+else
+  npm install
+fi
+
+printf 'Starting schedule manager...\n'
+printf 'Web: http://127.0.0.1:%s\n' "$WEB_PORT"
+printf 'API: http://127.0.0.1:%s\n' "$APP_PORT"
+exec npm run dev

@@ -1,0 +1,69 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT_DIR"
+
+OS_NAME=$(uname -s 2>/dev/null || printf unknown)
+case "$OS_NAME" in
+  Darwin*) PLATFORM="mac" ;;
+  Linux*) PLATFORM="linux" ;;
+  *) PLATFORM="unknown" ;;
+esac
+
+printf 'Detected system: %s (%s)\n' "$PLATFORM" "$OS_NAME"
+
+if [ "$PLATFORM" = "unknown" ]; then
+  printf 'Unsupported Unix-like system. Use shutdown.cmd on Windows.\n' >&2
+  exit 1
+fi
+
+read_env_value() {
+  key="$1"
+  fallback="$2"
+  if [ -f .env ]; then
+    value=$(grep -E "^${key}=" .env | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')
+    if [ -n "$value" ]; then
+      printf '%s' "$value"
+      return
+    fi
+  fi
+  printf '%s' "$fallback"
+}
+
+APP_PORT=${APP_PORT:-$(read_env_value APP_PORT 3001)}
+WEB_PORT=${WEB_PORT:-$(read_env_value WEB_PORT 5173)}
+PORTS="$APP_PORT $WEB_PORT"
+
+stop_port() {
+  port="$1"
+  pids=""
+
+  if command -v lsof >/dev/null 2>&1; then
+    pids=$(lsof -ti tcp:"$port" 2>/dev/null || true)
+  elif command -v fuser >/dev/null 2>&1; then
+    pids=$(fuser "$port"/tcp 2>/dev/null || true)
+  fi
+
+  if [ -z "$pids" ]; then
+    printf 'No service found on port %s.\n' "$port"
+    return
+  fi
+
+  printf 'Stopping service(s) on port %s: %s\n' "$port" "$pids"
+  kill $pids 2>/dev/null || true
+  sleep 1
+
+  for pid in $pids; do
+    if kill -0 "$pid" 2>/dev/null; then
+      printf 'Force stopping PID %s on port %s.\n' "$pid" "$port"
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+  done
+}
+
+for port in $PORTS; do
+  stop_port "$port"
+done
+
+printf 'Shutdown complete.\n'
