@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.2.1 - 2026-07-16
+
+### Fixed
+
+- Windows startup now detects missing `.cmd` command shims in copied or incomplete `node_modules` directories and performs a clean dependency installation.
+- Windows startup keeps the console open after a failure so the error remains visible instead of the window closing immediately.
+
+## 0.2.0 - 2026-07-16
+
 ### Added
 
 - v0.2.0 settings version display and weekly calendar display-range controls with validation.

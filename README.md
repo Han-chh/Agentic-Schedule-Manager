@@ -108,7 +108,7 @@ npm run typecheck
 
 `npm run dev` starts Vite and the Fastify API together. `npm run build` builds the web app, server, and CLI. `npm run start` runs the built server, which serves the API and built web assets from one process.
 
-On Windows, `start.cmd` is encoded for Chinese paths, switches to UTF-8 before reading non-ASCII paths, skips dependency installation when `node_modules/concurrently` is already present, and installs with `--ignore-scripts` to avoid native build hooks.
+On Windows, `start.cmd` is encoded for Chinese paths and switches to UTF-8 before reading non-ASCII paths. It skips dependency installation only when the Windows `concurrently.cmd` and `vite.cmd` command shims both exist; otherwise npm regenerates the dependencies and platform-specific shims with `--ignore-scripts` to avoid native build hooks. The window pauses after a startup failure so the error remains visible.
 
 ## Usage Guide
 

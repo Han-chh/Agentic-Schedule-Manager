@@ -108,7 +108,7 @@ npm run typecheck
 
 `npm run dev` 会同时启动 Vite 和 Fastify API。`npm run build` 会构建 Web、Server 和 CLI。`npm run start` 会运行构建后的服务端，由一个 Fastify 进程同时提供 API 和静态 Web 页面。
 
-在 Windows 上，`start.cmd` 支持中文路径：脚本开头会切换到 UTF-8 代码页；如果 `node_modules/concurrently` 已存在，会跳过重复安装；安装依赖时使用 `--ignore-scripts`，避免触发原生编译脚本。
+在 Windows 上，`start.cmd` 支持中文路径：脚本开头会切换到 UTF-8 代码页；只有 Windows 所需的 `concurrently.cmd` 和 `vite.cmd` 均存在时才会跳过重复安装，否则会通过当前平台的 npm 重新生成依赖和命令包装；安装依赖时使用 `--ignore-scripts`，避免触发原生编译脚本。启动失败时窗口会暂停并保留错误信息。
 
 ## 使用文档
 
