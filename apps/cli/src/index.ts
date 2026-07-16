@@ -7,9 +7,11 @@ import { PlannerRepository } from "../../../packages/database/src/planner-reposi
 import { getDatabase } from "../../../packages/database/src/schema";
 import { createErrorEnvelope, createSuccessEnvelope } from "../../../packages/shared/src/api/envelope";
 import { getServerConfig } from "../../../packages/shared/src/config/env";
+import { UpdateService } from "../../server/src/update-service";
 
 const program = new Command();
 const service = new PlannerService(new PlannerRepository(getDatabase()));
+const updateService = new UpdateService(service);
 
 function getExitCode(error: unknown): number {
   if (error instanceof AppError) {
@@ -34,7 +36,10 @@ function handleError(error: unknown, json = false): never {
   const appError =
     error instanceof AppError
       ? error
-      : new AppError("Unexpected CLI error.", "INTERNAL_ERROR");
+      : new AppError(
+          error instanceof Error ? error.message : "Unexpected CLI error.",
+          "INTERNAL_ERROR"
+        );
 
   if (json) {
     console.log(
@@ -54,6 +59,22 @@ function printResult<T>(data: T, json = false): void {
   }
 
   console.log(JSON.stringify(data, null, 2));
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function waitForUpdateCompletion(intervalMs: number): Promise<ReturnType<UpdateService["getState"]>> {
+  for (;;) {
+    const state = updateService.getState();
+    if (state.status !== "UPDATING" && state.status !== "CHECKING") {
+      return state;
+    }
+    await delay(intervalMs);
+  }
 }
 
 program.name("schedule-cli").description("Agentic Schedule Manager CLI");
@@ -626,6 +647,48 @@ program
   .action((options) => {
     try {
       printResult(service.backupDatabase(options.outputDir), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+const updateCommand = program.command("update");
+
+updateCommand
+  .command("check")
+  .option("--json")
+  .action(async (options) => {
+    try {
+      printResult(await updateService.checkForUpdates(), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+updateCommand
+  .command("status")
+  .option("--json")
+  .action((options) => {
+    try {
+      printResult(updateService.getState(), options.json);
+    } catch (error) {
+      handleError(error, options.json);
+    }
+  });
+
+updateCommand
+  .command("apply")
+  .option("--poll-interval <ms>", "Status polling interval while waiting", "1000")
+  .option("--json")
+  .action(async (options: { pollInterval?: string; json?: boolean }) => {
+    try {
+      await updateService.startUpdate();
+      const interval = Math.max(250, Number(options.pollInterval) || 1000);
+      const finalState = await waitForUpdateCompletion(interval);
+      printResult(finalState, options.json);
+      if (finalState.status === "FAILED") {
+        process.exit(1);
+      }
     } catch (error) {
       handleError(error, options.json);
     }

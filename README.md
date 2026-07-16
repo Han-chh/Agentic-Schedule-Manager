@@ -27,7 +27,7 @@ Planning semantics:
 ## Stack
 
 - React + Vite + TypeScript
-- Fastify + SQLite + Drizzle
+- Fastify + Node 24 `node:sqlite` + SQL migrations
 - Commander CLI
 - Vitest + Playwright
 
@@ -108,6 +108,8 @@ npm run typecheck
 
 `npm run dev` starts Vite and the Fastify API together. `npm run build` builds the web app, server, and CLI. `npm run start` runs the built server, which serves the API and built web assets from one process.
 
+On Windows, `start.cmd` is encoded for Chinese paths, switches to UTF-8 before reading non-ASCII paths, skips dependency installation when `node_modules/concurrently` is already present, and installs with `--ignore-scripts` to avoid native build hooks.
+
 ## Usage Guide
 
 Use the browser UI for normal planning:
@@ -136,6 +138,8 @@ npm run cli -- reflection set --scope daily --scope-key 2026-07-14 --content-fil
 npm run cli -- import tests/fixtures/import-plan.json --dry-run --json
 npm run cli -- export --output data/exports/schedule-export.json --json
 npm run cli -- backup --json
+npm run cli -- update check --json
+npm run cli -- update apply --json
 ```
 
 Main CLI areas:
@@ -148,6 +152,7 @@ Main CLI areas:
 - `settings`: get and update planning settings.
 - `category`, `tag`: create and list taxonomy items.
 - `import`, `export`, `backup`: data portability and safety.
+- `update`: check, apply, and inspect the current CLI updater status.
 
 Prefer `--json` for scripts and agents. Successful JSON output uses:
 
@@ -218,6 +223,7 @@ Keep `APP_HOST=127.0.0.1` unless network access is intentionally required. This 
 ## Data Management
 
 - Default SQLite database: `./data/schedule-manager.db`
+- SQLite engine: Node 24 built-in `node:sqlite` `DatabaseSync`, so Windows installs do not require `better-sqlite3`, GitHub prebuild downloads, Visual Studio Build Tools, or C++ compilation.
 - JSON export: `npm run cli -- export --output data/exports/schedule-export.json --json`
 - JSON import dry run: `npm run cli -- import <file> --dry-run --json`
 - JSON import apply: `npm run cli -- import <file> --json`
@@ -227,7 +233,17 @@ Import supports dry-run validation, atomic default behavior, `--continue-on-erro
 
 ## Software Updates
 
-The Settings page can compare the installed Git commit with `origin/main`, show incoming commits, and install a fast-forward update. Automatic installation is available only on the `main` branch with a clean working tree. Before source files change, the updater creates both a SQLite backup and a JSON export, then installs dependencies, builds the new version, and opens the existing database so pending migrations run. Restart the application after a successful update.
+The Settings page and CLI can compare the installed Git commit with `origin/main`, show incoming commits, and install a fast-forward update. Automatic installation is available only on the `main` branch with a clean working tree. Before source files change, the updater creates both a SQLite backup and a JSON export, then installs dependencies, builds the new version, and opens the existing database so pending migrations run. Restart the application after a successful update.
+
+Agent-facing update commands:
+
+```bash
+npm run cli -- update check --json
+npm run cli -- update status --json
+npm run cli -- update apply --json
+```
+
+`update apply` waits until the update finishes and returns the final status.
 
 ## Validation
 

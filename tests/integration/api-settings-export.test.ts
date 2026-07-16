@@ -33,7 +33,11 @@ describe("settings taxonomy and export api", () => {
     });
 
     expect(getResponse.statusCode).toBe(200);
-    expect(getResponse.json().data.allowLanAccess).toBe(false);
+    expect(getResponse.json().data).toMatchObject({
+      allowLanAccess: false,
+      timeGridStartMinute: 360,
+      timeGridEndMinute: 1320
+    });
 
     const patchResponse = await app.inject({
       method: "PATCH",
@@ -53,6 +57,17 @@ describe("settings taxonomy and export api", () => {
       timeGridStartMinute: 420,
       timeGridEndMinute: 1320
     });
+
+    const invalidResponse = await app.inject({
+      method: "PATCH",
+      url: "/api/settings",
+      payload: {
+        timeGridStartMinute: 1320,
+        timeGridEndMinute: 420
+      }
+    });
+
+    expect(invalidResponse.statusCode).toBe(400);
   });
 
   it("upserts categories and tags", async () => {

@@ -313,6 +313,32 @@ textarea:disabled {
   overflow-x: auto;
 }
 
+.calendar-range-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.calendar-range-form > svg {
+  flex: 0 0 auto;
+  margin-top: 32px;
+  color: var(--color-muted);
+}
+
+.calendar-range-form .input-field {
+  width: min(180px, 100%);
+}
+
+.calendar-range-form .button {
+  margin-top: 24px;
+}
+
 .calendar-head {
   display: grid;
   grid-template-columns: 72px repeat(7, minmax(160px, 1fr));
@@ -321,7 +347,7 @@ textarea:disabled {
 .calendar-grid {
   display: grid;
   grid-template-columns: 72px repeat(7, minmax(160px, 1fr));
-  height: var(--calendar-body-height);
+  height: calc(var(--calendar-body-height) + 40px);
 }
 
 .calendar-head {
@@ -382,11 +408,20 @@ textarea:disabled {
 }
 
 .calendar-time-column {
+  position: relative;
   height: var(--calendar-body-height);
 }
 
 .calendar-time-column > .calendar-time {
   height: 70px;
+}
+
+.calendar-time-column > .calendar-time-end {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: var(--calendar-body-height);
+  height: 40px;
 }
 
 .calendar-day-column {
@@ -754,6 +789,13 @@ button.status-dot {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.version-line {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
 .update-summary-row,

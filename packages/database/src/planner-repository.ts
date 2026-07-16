@@ -1,5 +1,5 @@
-import type Database from "better-sqlite3";
 import type { ScopeType } from "../../shared/src/date/scope";
+import type { AppDatabase } from "./types";
 import type {
   AppSettingRecord,
   CategoryRecord,
@@ -234,7 +234,7 @@ function mapImportRecord(row: ImportRecordRow): ImportRecordRecord {
 }
 
 export class PlannerRepository {
-  constructor(private readonly db: Database.Database) {}
+  constructor(private readonly db: AppDatabase) {}
 
   runImmediateTransaction<T>(callback: () => T): T {
     this.db.exec("BEGIN IMMEDIATE");
@@ -605,8 +605,8 @@ export class PlannerRepository {
         id: "default",
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         weekStartsOn: 1,
-        timeGridStartMinute: 0,
-        timeGridEndMinute: 1440,
+        timeGridStartMinute: 360,
+        timeGridEndMinute: 1320,
         timeSlotIntervalMinute: 15,
         locale: "en-US",
         allowLanAccess: false,
@@ -685,6 +685,6 @@ export class PlannerRepository {
   }
 
   checkpointWal(): void {
-    this.db.pragma("wal_checkpoint(FULL)");
+    this.db.exec("PRAGMA wal_checkpoint(FULL)");
   }
 }

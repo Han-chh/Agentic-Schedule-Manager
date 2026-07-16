@@ -4,6 +4,9 @@
 
 ### Added
 
+- v0.2.0 settings version display and weekly calendar display-range controls with validation.
+- Agent CLI update commands for checking, applying, and monitoring software updates.
+- Windows deployment hardening: Chinese-path-safe startup, `node:sqlite` instead of `better-sqlite3`, `concurrently` install checks, and cross-platform `tsx` execution through Node.
 - Settings-page update checks against `Han-chh/Agentic-Schedule-Manager` `main`, including commit details, safe-update blockers, automatic SQLite/JSON backups, fast-forward installation, build, and database migration status.
 - Phase 0 product, architecture, data model, API, CLI, UI/UX, testing, risk, and progress documentation.
 - Phase 1 workspace scaffold with React web shell, Fastify server, CLI health command, shared config, testing setup, and loopback-only runtime defaults.

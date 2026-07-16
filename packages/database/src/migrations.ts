@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type Database from "better-sqlite3";
+import type { AppDatabase } from "./types";
 
 function getMigrationFiles(): string[] {
   const migrationDir = path.resolve(process.cwd(), "packages/database/drizzle");
@@ -10,7 +10,7 @@ function getMigrationFiles(): string[] {
     .sort();
 }
 
-export function runMigrations(db: Database.Database): void {
+export function runMigrations(db: AppDatabase): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
@@ -33,14 +33,17 @@ export function runMigrations(db: Database.Database): void {
       "utf8"
     );
 
-    const transaction = db.transaction(() => {
+    try {
+      db.exec("BEGIN IMMEDIATE");
       db.exec(sql);
       db.prepare("INSERT INTO schema_migrations (id, executed_at) VALUES (?, ?)").run(
         fileName,
         new Date().toISOString()
       );
-    });
-
-    transaction();
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
 }

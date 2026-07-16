@@ -3,7 +3,7 @@
 ## Stack Decision
 
 - Frontend: React, TypeScript, Vite, React Router, TanStack Query, Zustand, React Hook Form, Zod, date-fns, dnd-kit, CSS Modules, Lucide React.
-- Backend: Fastify, TypeScript, SQLite, Drizzle ORM, Zod.
+- Backend: Fastify, TypeScript, Node 24 `node:sqlite`, SQL migrations, Zod.
 - CLI: Commander.js with shared application services.
 - Testing: Vitest, Testing Library, Playwright.
 
@@ -40,7 +40,7 @@ tests/
 - `apps/cli`: Commander entrypoint, output formatter, exit code mapping.
 - `packages/shared`: shared types, constants, schemas, date/time utilities, formatting helpers.
 - `packages/domain`: domain services, repositories interfaces, use cases, error mapping.
-- `packages/database`: Drizzle schema, migrations, SQLite connection, repository implementations.
+- `packages/database`: SQL migrations, Node 24 `node:sqlite` connection, repository implementations.
 - `packages/api-client`: strongly typed client for web app use.
 
 ## Runtime Topology

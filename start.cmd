@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 setlocal
 
 cd /d "%~dp0"
@@ -42,13 +43,23 @@ if exist .env (
 if not defined WEB_PORT set WEB_PORT=5173
 if not defined APP_PORT set APP_PORT=3001
 
-echo Checking and installing project dependencies...
-if exist package-lock.json (
-  call npm ci
+if exist "node_modules\concurrently\dist\bin\concurrently.js" (
+  echo Project dependencies already installed.
 ) else (
-  call npm install
+  echo Installing project dependencies...
+  if exist package-lock.json (
+    call npm ci --ignore-scripts
+  ) else (
+    call npm install --ignore-scripts
+  )
+  if errorlevel 1 exit /b 1
 )
-if errorlevel 1 exit /b 1
+
+if not exist "node_modules\concurrently\dist\bin\concurrently.js" (
+  echo Installing concurrently...
+  call npm install concurrently --ignore-scripts
+  if errorlevel 1 exit /b 1
+)
 
 echo Starting Agentic Schedule Manager...
 echo Web: http://127.0.0.1:%WEB_PORT%

@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Circle,
   CircleCheck,
+  Clock,
   Goal as GoalIcon,
   NotebookText,
   Pencil,
@@ -33,7 +34,10 @@ import {
   useState
 } from "react";
 import { Link } from "react-router-dom";
-import { formatMinutesToTime } from "@schedule/shared/date/time";
+import {
+  formatMinutesToTime,
+  parseTimeToMinutes
+} from "@schedule/shared/date/time";
 import type {
   GoalRecord,
   ScheduleEventRecord,
@@ -58,17 +62,17 @@ import {
   type TodoPayload
 } from "../lib/api";
 
-const gridStartMinute = 7 * 60;
-const gridEndMinute = 19 * 60;
+const defaultGridStartMinute = 6 * 60;
+const defaultGridEndMinute = 22 * 60;
 const hourSlotHeight = 70;
 const minuteHeight = hourSlotHeight / 60;
-const hourSlots = Array.from(
-  { length: (gridEndMinute - gridStartMinute) / 60 },
-  (_, index) => {
-    const minute = gridStartMinute + index * 60;
-    return `${String(Math.floor(minute / 60)).padStart(2, "0")}:00`;
-  }
-);
+
+function buildHourSlots(startMinute: number, endMinute: number): string[] {
+  return Array.from(
+    { length: Math.ceil((endMinute - startMinute) / 60) },
+    (_, index) => formatMinutesToTime(startMinute + index * 60)
+  );
+}
 
 type EventFormState = {
   title: string;
@@ -211,6 +215,11 @@ export function WeekPage() {
   const [editingGoal, setEditingGoal] = useState<GoalRecord | null>(null);
   const [goalForm, setGoalForm] = useState<GoalFormState>(emptyGoalForm);
   const [reflection, setReflection] = useState("");
+  const [timeRangeForm, setTimeRangeForm] = useState({
+    start: formatMinutesToTime(defaultGridStartMinute),
+    end: formatMinutesToTime(defaultGridEndMinute)
+  });
+  const [timeRangeError, setTimeRangeError] = useState("");
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const queryClient = useQueryClient();
   const { formatDate, t } = useI18n();
@@ -248,6 +257,11 @@ export function WeekPage() {
     queryFn: () => api.getDayPlan(todayKey)
   });
 
+  const settingsQuery = useQuery({
+    queryKey: ["settings"],
+    queryFn: api.getSettings
+  });
+
   const dayQueries = useQueries({
     queries: days.map((day) => ({
       queryKey: ["day-plan", day.key],
@@ -265,6 +279,27 @@ export function WeekPage() {
       setReflection(weekQuery.data.reflection?.content ?? "");
     }
   }, [weekQuery.data]);
+
+  useEffect(() => {
+    if (!settingsQuery.data) {
+      return;
+    }
+
+    setTimeRangeForm({
+      start: formatMinutesToTime(settingsQuery.data.timeGridStartMinute),
+      end: formatMinutesToTime(settingsQuery.data.timeGridEndMinute)
+    });
+    setTimeRangeError("");
+  }, [settingsQuery.data]);
+
+  const gridStartMinute =
+    settingsQuery.data?.timeGridStartMinute ?? defaultGridStartMinute;
+  const gridEndMinute =
+    settingsQuery.data?.timeGridEndMinute ?? defaultGridEndMinute;
+  const hourSlots = useMemo(
+    () => buildHourSlots(gridStartMinute, gridEndMinute),
+    [gridEndMinute, gridStartMinute]
+  );
 
   const createEvent = useMutation({
     mutationFn: api.createEvent,
@@ -321,6 +356,20 @@ export function WeekPage() {
       showToast({
         type: "error",
         title: t("week.eventSaveFailed"),
+        message: error.message
+      })
+  });
+
+  const updateSettings = useMutation({
+    mutationFn: api.updateSettings,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["settings"] });
+      showToast({ type: "success", title: t("week.timeRangeSaved") });
+    },
+    onError: (error) =>
+      showToast({
+        type: "error",
+        title: t("week.timeRangeSaveFailed"),
         message: error.message
       })
   });
@@ -546,6 +595,26 @@ export function WeekPage() {
     });
   };
 
+  const handleTimeRangeSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      const startMinute = parseTimeToMinutes(timeRangeForm.start);
+      const endMinute = parseTimeToMinutes(timeRangeForm.end);
+      if (startMinute >= endMinute) {
+        setTimeRangeError(t("week.timeRangeInvalid"));
+        return;
+      }
+
+      setTimeRangeError("");
+      updateSettings.mutate({
+        timeGridStartMinute: startMinute,
+        timeGridEndMinute: endMinute
+      });
+    } catch {
+      setTimeRangeError(t("week.timeRangeInvalid"));
+    }
+  };
+
   const todayTodos = todayQuery.data?.todos ?? [];
   const openTodos = todayTodos.filter((todo) => todo.status !== "DONE");
   const doneTodos = todayTodos.filter((todo) => todo.status === "DONE");
@@ -586,6 +655,40 @@ export function WeekPage() {
           </Button>
         </div>
       </header>
+
+      <form className="calendar-range-form" onSubmit={handleTimeRangeSubmit}>
+        <Clock size={18} />
+        <Input
+          label={t("week.displayStart")}
+          type="time"
+          value={timeRangeForm.start}
+          error={timeRangeError}
+          onChange={(event) =>
+            setTimeRangeForm((current) => ({
+              ...current,
+              start: event.target.value
+            }))
+          }
+        />
+        <Input
+          label={t("week.displayEnd")}
+          type="time"
+          value={timeRangeForm.end}
+          onChange={(event) =>
+            setTimeRangeForm((current) => ({
+              ...current,
+              end: event.target.value
+            }))
+          }
+        />
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={updateSettings.isPending || settingsQuery.isLoading}
+        >
+          {updateSettings.isPending ? t("common.saving") : t("common.save")}
+        </Button>
+      </form>
 
       {weekQuery.isLoading ? (
         <LoadingState title={t("common.loading")} />
@@ -642,6 +745,9 @@ export function WeekPage() {
                       {time}
                     </div>
                   ))}
+                  <div className="calendar-time calendar-time-end">
+                    {formatMinutesToTime(gridEndMinute)}
+                  </div>
                 </div>
                 {days.map((day) => (
                   <div

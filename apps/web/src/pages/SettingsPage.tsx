@@ -181,6 +181,9 @@ export function SettingsPage() {
           <p className="page-kicker">{t("settings.kicker")}</p>
           <h1 className="page-title">{t("settings.title")}</h1>
           <p className="page-description">{t("settings.description")}</p>
+          <p className="version-line">
+            {t("settings.systemVersion", { version: __APP_VERSION__ })}
+          </p>
         </div>
         <Button
           icon={<SlidersHorizontal size={16} />}

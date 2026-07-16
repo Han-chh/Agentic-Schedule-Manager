@@ -57,11 +57,20 @@ read_env_value() {
 APP_PORT=${APP_PORT:-$(read_env_value APP_PORT 3001)}
 WEB_PORT=${WEB_PORT:-$(read_env_value WEB_PORT 5173)}
 
-printf 'Checking and installing project dependencies...\n'
-if [ -f package-lock.json ]; then
-  npm ci
+if [ -f node_modules/concurrently/dist/bin/concurrently.js ]; then
+  printf 'Project dependencies already installed.\n'
 else
-  npm install
+  printf 'Installing project dependencies...\n'
+  if [ -f package-lock.json ]; then
+    npm ci --ignore-scripts
+  else
+    npm install --ignore-scripts
+  fi
+fi
+
+if [ ! -f node_modules/concurrently/dist/bin/concurrently.js ]; then
+  printf 'Installing concurrently...\n'
+  npm install concurrently --ignore-scripts
 fi
 
 printf 'Starting Agentic Schedule Manager...\n'

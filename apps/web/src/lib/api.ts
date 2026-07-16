@@ -4,6 +4,7 @@ import type {
   ExportData,
   GoalRecord,
   ImportResult,
+  AppSettingRecord,
   ReflectionRecord,
   ScheduleEventRecord,
   TodoRecord,
@@ -83,6 +84,19 @@ export type ImportOptions = {
   continueOnError?: boolean;
   source?: string;
 };
+
+export type SettingsPayload = Partial<
+  Pick<
+    AppSettingRecord,
+    | "timezone"
+    | "weekStartsOn"
+    | "timeGridStartMinute"
+    | "timeGridEndMinute"
+    | "timeSlotIntervalMinute"
+    | "locale"
+    | "allowLanAccess"
+  >
+>;
 
 async function request<T>(
   path: string,
@@ -186,6 +200,15 @@ export const api = {
     const query = params.toString();
     return request<ImportResult>(`/api/import${query ? `?${query}` : ""}`, {
       method: "POST",
+      body: input
+    });
+  },
+  getSettings() {
+    return request<AppSettingRecord>("/api/settings");
+  },
+  updateSettings(input: SettingsPayload) {
+    return request<AppSettingRecord>("/api/settings", {
+      method: "PATCH",
       body: input
     });
   },

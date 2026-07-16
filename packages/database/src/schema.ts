@@ -1,11 +1,11 @@
-import type Database from "better-sqlite3";
 import { getServerConfig } from "../../shared/src/config/env";
 import { runMigrations } from "./migrations";
 import { openDatabase } from "./sqlite";
+import type { AppDatabase } from "./types";
 
-let singletonDb: Database.Database | null = null;
+let singletonDb: AppDatabase | null = null;
 
-export function getDatabase(): Database.Database {
+export function getDatabase(): AppDatabase {
   if (singletonDb) {
     return singletonDb;
   }
@@ -16,7 +16,7 @@ export function getDatabase(): Database.Database {
   return db;
 }
 
-export function createDatabase(databaseUrl: string): Database.Database {
+export function createDatabase(databaseUrl: string): AppDatabase {
   const db = openDatabase(databaseUrl);
   runMigrations(db);
   return db;

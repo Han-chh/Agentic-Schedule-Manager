@@ -16,7 +16,7 @@ function createCliEnv() {
 }
 
 function runCli(args: string[], env: NodeJS.ProcessEnv) {
-  return execFileSync(path.resolve("node_modules/.bin/tsx"), ["apps/cli/src/index.ts", ...args], {
+  return execFileSync(process.execPath, ["--no-warnings=ExperimentalWarning", "--import", "tsx", "apps/cli/src/index.ts", ...args], {
     cwd: process.cwd(),
     env,
     encoding: "utf8"
@@ -32,6 +32,19 @@ afterEach(() => {
 });
 
 describe("schedule cli", () => {
+  it("exposes updater status for agent console workflows", () => {
+    const env = createCliEnv();
+    const status = JSON.parse(runCli(["update", "status", "--json"], env));
+
+    expect(status.success).toBe(true);
+    expect(status.data).toMatchObject({
+      status: "IDLE",
+      step: "IDLE",
+      progress: 0,
+      restartRequired: false
+    });
+  });
+
   it("creates events and returns conflict exit code 4", () => {
     const env = createCliEnv();
     const createOutput = runCli(
@@ -53,8 +66,11 @@ describe("schedule cli", () => {
     expect(JSON.parse(createOutput).success).toBe(true);
 
     const conflict = spawnSync(
-      path.resolve("node_modules/.bin/tsx"),
+      process.execPath,
       [
+        "--no-warnings=ExperimentalWarning",
+        "--import",
+        "tsx",
         "apps/cli/src/index.ts",
         "event",
         "create",

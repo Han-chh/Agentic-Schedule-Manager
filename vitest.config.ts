@@ -12,8 +12,12 @@ export default defineConfig({
       "@schedule/api-client": path.resolve(__dirname, "packages/api-client/src")
     }
   },
+  ssr: {
+    external: ["node:sqlite"]
+  },
   test: {
     environment: "jsdom",
+    environmentMatchGlobs: [["tests/integration/**", "node"]],
     globals: true,
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"]

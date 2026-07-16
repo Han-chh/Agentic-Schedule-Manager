@@ -27,7 +27,7 @@ Agentic Schedule Manager 是一个本地优先的单用户日程管理系统，�
 ## 技术栈
 
 - React + Vite + TypeScript
-- Fastify + SQLite + Drizzle
+- Fastify + Node 24 `node:sqlite` + SQL 迁移
 - Commander CLI
 - Vitest + Playwright
 
@@ -107,6 +107,8 @@ npm run typecheck
 ```
 
 `npm run dev` 会同时启动 Vite 和 Fastify API。`npm run build` 会构建 Web、Server 和 CLI。`npm run start` 会运行构建后的服务端，由一个 Fastify 进程同时提供 API 和静态 Web 页面。
+
+在 Windows 上，`start.cmd` 支持中文路径：脚本开头会切换到 UTF-8 代码页；如果 `node_modules/concurrently` 已存在，会跳过重复安装；安装依赖时使用 `--ignore-scripts`，避免触发原生编译脚本。
 
 ## 使用文档
 
@@ -218,6 +220,7 @@ http://127.0.0.1:3001
 ## 数据管理
 
 - 默认 SQLite 数据库：`./data/schedule-manager.db`
+- SQLite 引擎：Node 24 内置 `node:sqlite` `DatabaseSync`。Windows 安装不再需要 `better-sqlite3`、GitHub 预编译包下载、Visual Studio Build Tools 或 C++ 编译链。
 - JSON 导出：`npm run cli -- export --output data/exports/schedule-export.json --json`
 - JSON 导入预检：`npm run cli -- import <file> --dry-run --json`
 - JSON 导入执行：`npm run cli -- import <file> --json`

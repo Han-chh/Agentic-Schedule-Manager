@@ -1,13 +1,20 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
-import Database from "better-sqlite3";
+import type { DatabaseSync as DatabaseSyncType } from "node:sqlite";
+import type { AppDatabase } from "./types";
 
-export function openDatabase(databaseUrl: string): Database.Database {
+const require = createRequire(import.meta.url);
+const { DatabaseSync } = require("node:sqlite") as {
+  DatabaseSync: typeof DatabaseSyncType;
+};
+
+export function openDatabase(databaseUrl: string): AppDatabase {
   const absolutePath = path.resolve(process.cwd(), databaseUrl);
   fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
-  const db = new Database(absolutePath);
-  db.pragma("foreign_keys = ON");
-  db.pragma("journal_mode = WAL");
+  const db = new DatabaseSync(absolutePath);
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA journal_mode = WAL");
   return db;
 }
 
