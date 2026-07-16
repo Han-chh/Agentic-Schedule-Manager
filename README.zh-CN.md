@@ -13,6 +13,7 @@ Agentic Schedule Manager 是一个本地优先的单用户日程管理系统，�
 - SQLite 本地存储和迁移。
 - 数据导入、导出和 SQLite 备份。
 - 设置、分类和标签。
+- GitHub 更新检查，以及带自动数据备份和安全校验的原地更新。
 - 供浏览器和集成使用的 REST API。
 - 面向本地 AI agent 和自动化的 CLI。
 
@@ -223,6 +224,10 @@ http://127.0.0.1:3001
 - SQLite 备份：`npm run cli -- backup --json`
 
 导入支持 dry-run 验证、默认原子导入、`--continue-on-error`、`--source` 和 `externalId` 幂等。
+
+## 软件更新
+
+设置页面可以比较当前安装的 Git commit 与 `origin/main`、展示待更新提交，并安装可快进更新。只有应用位于 `main` 分支且工作区没有未提交改动时，自动安装才会启用。修改源码前，更新器会同时创建 SQLite 备份和 JSON 导出，然后安装依赖、构建新版本，并重新打开原数据库以执行待处理迁移。更新成功后需要重启应用。
 
 ## 验证
 

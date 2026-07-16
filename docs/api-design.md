@@ -105,6 +105,14 @@ Create/update payload:
 - `GET /api/settings`
 - `PATCH /api/settings`
 
+### Software Updates
+
+- `GET /api/updates/check`
+- `GET /api/updates/status`
+- `POST /api/updates/apply`
+
+Update installation requires a clean `main` branch that can fast-forward to `origin/main`. The workflow creates SQLite and JSON backups before pulling, installing dependencies, building, and running pending database migrations.
+
 ### Categories and Tags
 
 - `GET /api/categories`

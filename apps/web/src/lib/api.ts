@@ -6,7 +6,9 @@ import type {
   ImportResult,
   ReflectionRecord,
   ScheduleEventRecord,
-  TodoRecord
+  TodoRecord,
+  UpdateCheckResult,
+  UpdateState
 } from "@schedule/shared/types";
 
 export type PlanStats = {
@@ -192,5 +194,14 @@ export const api = {
       method: "POST",
       body: outputDir ? { outputDir } : {}
     });
+  },
+  checkForUpdates() {
+    return request<UpdateCheckResult>("/api/updates/check");
+  },
+  getUpdateStatus() {
+    return request<UpdateState>("/api/updates/status");
+  },
+  applyUpdate() {
+    return request<UpdateState>("/api/updates/apply", { method: "POST" });
   }
 };

@@ -107,6 +107,55 @@ export type ImportBatchRecord = {
   completedAt: string | null;
 };
 
+export type UpdateCommit = {
+  sha: string;
+  shortSha: string;
+  message: string;
+  authoredAt: string;
+  url: string;
+};
+
+export type UpdateCheckResult = {
+  repository: "Han-chh/Agentic-Schedule-Manager";
+  branch: "main";
+  currentBranch: string;
+  currentVersion: string;
+  latestVersion: string;
+  currentCommit: string;
+  latestCommit: string;
+  updateAvailable: boolean;
+  canUpdate: boolean;
+  aheadCount: number;
+  behindCount: number;
+  blockers: string[];
+  commits: UpdateCommit[];
+  checkedAt: string;
+};
+
+export type UpdateStep =
+  | "IDLE"
+  | "CHECKING"
+  | "BACKING_UP"
+  | "PULLING"
+  | "INSTALLING"
+  | "BUILDING"
+  | "MIGRATING"
+  | "COMPLETED"
+  | "FAILED";
+
+export type UpdateState = {
+  status: "IDLE" | "CHECKING" | "UPDATING" | "SUCCEEDED" | "FAILED";
+  step: UpdateStep;
+  progress: number;
+  check: UpdateCheckResult | null;
+  backupPath: string | null;
+  exportPath: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  restartRequired: boolean;
+  error: string | null;
+};
+
 export type ImportRecordRecord = {
   id: string;
   batchId: string;

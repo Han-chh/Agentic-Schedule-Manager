@@ -14,6 +14,7 @@ import { registerExportRoutes } from "./routes/export";
 import { registerTaxonomyRoutes } from "./routes/taxonomy";
 import { registerImportRoutes } from "./routes/import";
 import { registerBackupRoutes } from "./routes/backup";
+import { registerUpdateRoutes } from "./routes/updates";
 import { getServerConfig } from "../../../packages/shared/src/config/env";
 
 export function createServer() {
@@ -50,6 +51,7 @@ export function createServer() {
   registerTaxonomyRoutes(app);
   registerImportRoutes(app);
   registerBackupRoutes(app);
+  registerUpdateRoutes(app);
 
   return app;
 }

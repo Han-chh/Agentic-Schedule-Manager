@@ -4,6 +4,7 @@
 
 ### Added
 
+- Settings-page update checks against `Han-chh/Agentic-Schedule-Manager` `main`, including commit details, safe-update blockers, automatic SQLite/JSON backups, fast-forward installation, build, and database migration status.
 - Phase 0 product, architecture, data model, API, CLI, UI/UX, testing, risk, and progress documentation.
 - Phase 1 workspace scaffold with React web shell, Fastify server, CLI health command, shared config, testing setup, and loopback-only runtime defaults.
 - Phase 2 domain and persistence foundation with SQLite migrations, planner repository, conflict-safe event writes, and aggregate services.

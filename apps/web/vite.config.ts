@@ -14,13 +14,15 @@ export default defineConfig(({ mode }) => {
     server: {
       host: webHost,
       port: webPort,
+      strictPort: true,
       proxy: {
         "/api": `http://127.0.0.1:${apiPort}`
       }
     },
     preview: {
       host: webHost,
-      port: webPort
+      port: webPort,
+      strictPort: true
     },
     resolve: {
       alias: {

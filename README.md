@@ -13,6 +13,7 @@ Chinese documentation: [README.zh-CN.md](README.zh-CN.md)
 - Local SQLite storage with migrations.
 - Import, export, and SQLite backup.
 - Settings, categories, and tags.
+- GitHub update checks and guarded in-place updates with automatic data backups.
 - REST API for the browser app and integrations.
 - CLI designed for local AI agents and automation.
 
@@ -223,6 +224,10 @@ Keep `APP_HOST=127.0.0.1` unless network access is intentionally required. This 
 - SQLite backup: `npm run cli -- backup --json`
 
 Import supports dry-run validation, atomic default behavior, `--continue-on-error`, `--source`, and `externalId` idempotency.
+
+## Software Updates
+
+The Settings page can compare the installed Git commit with `origin/main`, show incoming commits, and install a fast-forward update. Automatic installation is available only on the `main` branch with a clean working tree. Before source files change, the updater creates both a SQLite backup and a JSON export, then installs dependencies, builds the new version, and opens the existing database so pending migrations run. Restart the application after a successful update.
 
 ## Validation
 

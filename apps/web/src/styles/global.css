@@ -756,6 +756,114 @@ button.status-dot {
   gap: var(--space-3);
 }
 
+.update-summary-row,
+.update-version-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.update-summary-row > div,
+.update-version-grid > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.update-badge--available {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.update-details {
+  gap: var(--space-5);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+}
+
+.update-version-grid {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-surface-soft);
+}
+
+.update-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-3);
+}
+
+.update-notice svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.update-notice p {
+  margin: var(--space-1) 0 0;
+}
+
+.update-notice--success {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.update-notice--warning {
+  color: var(--color-amber);
+  background: var(--color-amber-soft);
+}
+
+.update-commit-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.update-commit-list a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.update-commit-list a:hover {
+  border-color: var(--color-primary);
+  background: var(--color-surface-soft);
+}
+
+.update-commit-list code {
+  color: var(--color-muted);
+}
+
+.update-progress > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.update-progress progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
