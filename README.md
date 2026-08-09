@@ -10,9 +10,9 @@ Agentic Schedule Manager helps one user plan across week, day, month, and year v
 
 ## Demo
 
-![Animated walkthrough of the weekly planner, calendar views, settings, and backup workflow](assets/visual-demos/weekly-planning-workflow.gif)
+[![Animated walkthrough of the weekly planner, calendar views, settings, and backup workflow](assets/visual-demos/weekly-planning-workflow.gif)](https://han-chh.github.io/Agentic-Schedule-Manager/demo.html)
 
-[Full-resolution MP4 demo](assets/visual-demos/weekly-planning-workflow.mp4)
+[▶ Watch the full demo online](https://han-chh.github.io/Agentic-Schedule-Manager/demo.html)
 
 The direct application recording covers populated week/day/month/year views, todos, goals, conflict rejection, backup, runtime settings, and language switching.
 

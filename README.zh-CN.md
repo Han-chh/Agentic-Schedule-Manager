@@ -10,9 +10,9 @@ Agentic Schedule Manager 面向单用户，支持周、日、月、年多个时�
 
 ## 演示
 
-![周计划、日历视图、设置与备份流程的动态演示](assets/visual-demos/weekly-planning-workflow.gif)
+[![周计划、日历视图、设置与备份流程的动态演示](assets/visual-demos/weekly-planning-workflow.gif)](https://han-chh.github.io/Agentic-Schedule-Manager/demo.html)
 
-[查看高清 MP4 演示](assets/visual-demos/weekly-planning-workflow.mp4)
+[▶ 在线观看完整演示](https://han-chh.github.io/Agentic-Schedule-Manager/demo.html)
 
 真实项目录屏展示已填充的周/日/月/年视图、待办、目标、日程冲突拒绝、备份、运行设置和语言切换。
 
